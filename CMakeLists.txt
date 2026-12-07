@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(nwchemc VERSION 1.3.0 LANGUAGES C Fortran)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" NWCHEMC_VERSION_RAW)
+string(STRIP "${NWCHEMC_VERSION_RAW}" NWCHEMC_VERSION)
+if(NOT NWCHEMC_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+  message(FATAL_ERROR "invalid version in version.txt: '${NWCHEMC_VERSION}'")
+endif()
+
+project(nwchemc VERSION ${NWCHEMC_VERSION} LANGUAGES C Fortran)
 
 include(CTest)
 include(GNUInstallDirs)
