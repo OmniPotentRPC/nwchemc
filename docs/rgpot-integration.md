@@ -4,6 +4,8 @@ This is the C ABI contract rgpot should wire against for the NWChem backend.
 The stable boundary is serialized Cap'n Proto data, not NWChem input text and
 not C++ or Rust objects.
 
+See also [rgpot-release-status.md](rgpot-release-status.md) for the full RTDB stanza and release-status ledger.
+
 ## Wiring stage
 
 The backend is at the rgpot wiring stage when rgpot can treat `nwchemc` as an
