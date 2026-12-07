@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
 
 import os
+import pathlib
 import sys
+
+
+def _project_version() -> str:
+    return (pathlib.Path(__file__).resolve().parents[2] / "version.txt").read_text(
+        encoding="utf-8"
+    ).strip()
+
 
 project = "nwchemc"
 copyright = "2026-present, nwchemc developers"
 author = "Rohit Goswami"
-release = "0.1.0"
-version = "0.1.0"
+release = _project_version()
+version = release
 
 doxyrest_prefix = os.environ.get("CONDA_PREFIX")
 if doxyrest_prefix:
@@ -40,6 +48,8 @@ intersphinx_mapping = {
 html_theme = "shibuya"
 html_static_path = ["_static"]
 html_baseurl = "https://nwchemc.rgoswami.me/"
+sitemap_url_scheme = "{link}"
+html_extra_path = ["robots.txt", "llms.txt", "llms-full.txt"]
 
 html_theme_options = {
     "github_url": "https://github.com/OmniPotentRPC/nwchemc",

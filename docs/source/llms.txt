@@ -1,0 +1,9 @@
+# nwchemc
+
+> C and Fortran embedding shim exposing NWChem energy, gradient, and Cap'n Proto parameter interfaces for rgpot and eOn.
+
+## Docs
+
+- [Documentation Home](https://nwchemc.rgoswami.me/)
+- [GitHub Repository](https://github.com/OmniPotentRPC/nwchemc)
+- [Full Reference](https://nwchemc.rgoswami.me/llms-full.txt)

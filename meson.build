@@ -1,7 +1,7 @@
 project(
   'nwchemc',
   ['c', 'fortran'],
-  version: '1.3.0',
+  version: files('version.txt'),
   default_options: ['warning_level=2', 'c_std=c11'],
 )
 
@@ -673,6 +673,7 @@ if get_option('with_tests')
       nwchem_test_mpi_env += ['OMPI_MCA_prte_create_session_dirs=true']
     endif
     if builds_shared_nwchemc and host_machine.system() != 'windows'
+      nwchemc_shared = get_option('default_library') == 'both' ? nwchemc.get_shared_lib() : nwchemc
       nwchem_dlclose_test = executable(
         'test_nwchem_dlclose',
         'tests/test_nwchem_dlclose.c',
@@ -681,9 +682,11 @@ if get_option('with_tests')
       )
       test(
         'nwchem-dlclose',
-        nwchem_dlclose_test,
-        args: [nwchemc.full_path()],
-        depends: nwchemc,
+        nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_dlclose_test,
+        args: nwchem_test_mpi_ranks > 1
+          ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_dlclose_test, nwchemc_shared.full_path()]
+          : [nwchemc_shared.full_path()],
+        depends: nwchemc_shared,
         suite: ['nwchem', 'abi'],
         workdir: meson.current_build_dir(),
         env: nwchem_test_mpi_env,

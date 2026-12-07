@@ -1,0 +1,8 @@
+# nwchemc — Full Reference Summary
+
+nwchemc provides a C11/Fortran embedding interface (`libnwchemc`) around NWChem with Cap'n Proto `NWChemParams` schemas, stub/cmocka verification, ASan/UBSan checks, CMake/Meson parity, and MPI-aware `dlclose` lifecycle tests.
+
+## Build & Test
+- Meson stub & cmocka suites: `pixi run test-stub`, `pixi run test-cmocka`, `pixi run test-stub-sanitize`
+- CMake parity: `pixi run test-cmake-stub`
+- Version single-source: `version.txt` (`1.3.0`), consumed by `meson.build` and `docs/source/conf.py`.
