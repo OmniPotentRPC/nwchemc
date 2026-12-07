@@ -44,6 +44,10 @@ set(NWCHEMC_INCLUDE_DIRS
 )
 
 add_library(nwchemc_stub STATIC src/nwchemc_stub.c)
+set_target_properties(nwchemc_stub PROPERTIES
+  C_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN ON
+)
 target_include_directories(nwchemc_stub PUBLIC
   "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
 )
@@ -209,7 +213,10 @@ if(NWCHEMC_NEEDS_CAPNP_C)
     src/nwchemc_embed_apply_params.f90
   )
   target_link_libraries(nwchemc_apply_f PUBLIC capnp_f)
-  set_target_properties(nwchemc_apply_f PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(nwchemc_apply_f PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    Fortran_VISIBILITY_PRESET hidden
+  )
 
   # Capabilities lives in its own object so nwchemc_params consumers without a
   # backend (nwchemc.c or nwchemc_stub.c) never pull the getter symbols.
@@ -218,7 +225,11 @@ if(NWCHEMC_NEEDS_CAPNP_C)
     src/nwchemc_capabilities.c
     "${NWCHEMC_POTENTIALS_CAPNP_C}"
   )
-  set_target_properties(nwchemc_params PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(nwchemc_params PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    C_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+  )
   target_include_directories(nwchemc_params PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>"
@@ -341,7 +352,10 @@ if(NWCHEMC_WITH_NWCHEM)
     src/nwchem_rtdb_put_log_array.F
     "${NWCHEMC_NWCHEM_ROOT}/src/nwpw/nwpwlib/utilities/btdb.F"
   )
-  set_target_properties(nwchemc_legacy PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  set_target_properties(nwchemc_legacy PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    Fortran_VISIBILITY_PRESET hidden
+  )
   target_include_directories(nwchemc_legacy PRIVATE ${NWCHEM_EMBED_INCLUDES})
   target_compile_definitions(nwchemc_legacy PRIVATE
     NWCHEMC_HAS_NWCHEM
@@ -371,6 +385,9 @@ if(NWCHEMC_WITH_NWCHEM)
   set_target_properties(nwchemc PROPERTIES
     VERSION "${PROJECT_VERSION}"
     SOVERSION "${PROJECT_VERSION_MAJOR}"
+    C_VISIBILITY_PRESET hidden
+    Fortran_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
   )
   target_include_directories(nwchemc PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
@@ -417,7 +434,13 @@ if(NWCHEMC_WITH_NWCHEM)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     # The embed interposition symbol must take precedence over NWChem moints.
     if(NWCHEMC_BUILD_SHARED)
-      target_link_options(nwchemc PRIVATE "LINKER:--allow-multiple-definition")
+      set(NWCHEMC_VERSION_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/src/libnwchemc.map")
+      target_compile_definitions(nwchemc PRIVATE NWCHEMC_BUILDING_SHARED=1)
+      target_link_options(nwchemc PRIVATE
+        "LINKER:--allow-multiple-definition"
+        "LINKER:--version-script=${NWCHEMC_VERSION_SCRIPT}"
+      )
+      set_property(TARGET nwchemc APPEND PROPERTY LINK_DEPENDS "${NWCHEMC_VERSION_SCRIPT}")
     else()
       target_link_options(nwchemc INTERFACE "LINKER:--allow-multiple-definition")
     endif()

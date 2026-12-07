@@ -13,6 +13,20 @@
 extern "C" {
 #endif
 
+#ifndef NWCHEMC_API
+#  if defined(_WIN32) || defined(__CYGWIN__)
+#    ifdef NWCHEMC_BUILDING_SHARED
+#      define NWCHEMC_API __declspec(dllexport)
+#    else
+#      define NWCHEMC_API
+#    endif
+#  elif defined(__GNUC__) || defined(__clang__)
+#    define NWCHEMC_API __attribute__((visibility("default")))
+#  else
+#    define NWCHEMC_API
+#  endif
+#endif
+
 typedef enum NWChemCFeatureClass {
   NWCHEMC_FEATURE_MODULE = 0,
   NWCHEMC_FEATURE_STANZA = 1,
@@ -32,12 +46,13 @@ typedef struct NWChemCFeatureEntry {
   int embed_applicable;
 } NWChemCFeatureEntry;
 
-size_t nwchemc_feature_count(void);
-const NWChemCFeatureEntry *nwchemc_feature_table(void);
-const NWChemCFeatureEntry *nwchemc_feature_find(const char *feature_id);
-size_t nwchemc_feature_count_class(NWChemCFeatureClass klass);
-const char *nwchemc_module_nwchem_name(int module_enum_id);
-size_t nwchemc_module_feature_count(void);
+NWCHEMC_API size_t nwchemc_feature_count(void);
+NWCHEMC_API const NWChemCFeatureEntry *nwchemc_feature_table(void);
+NWCHEMC_API const NWChemCFeatureEntry *
+nwchemc_feature_find(const char *feature_id);
+NWCHEMC_API size_t nwchemc_feature_count_class(NWChemCFeatureClass klass);
+NWCHEMC_API const char *nwchemc_module_nwchem_name(int module_enum_id);
+NWCHEMC_API size_t nwchemc_module_feature_count(void);
 
 #ifdef __cplusplus
 }

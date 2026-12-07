@@ -21,6 +21,7 @@ V2_PLAN = Path(
 DECL_RE = re.compile(
     r"""
     (?:^|\n)\s*
+    (?:NWCHEMC_API\s+)?
     (?:
       NWChemCResult\s+|
       NWChemCSession\s+\*\s*|
@@ -94,6 +95,23 @@ class ReadmeAbiSurfaceTest(unittest.TestCase):
         self.assertEqual(missing, [])
         self.assertEqual(extra, [])
         self.assertEqual(plan_names, header_names)
+
+    def test_version_script_matches_header_exports(self):
+        header_names = declared_abi_names(HEADER.read_text(encoding="utf-8"))
+        vscript_path = ROOT / "src" / "libnwchemc.map"
+        self.assertTrue(vscript_path.exists(), "src/libnwchemc.map missing")
+        text = vscript_path.read_text(encoding="utf-8")
+        self.assertRegex(text, r"local:\s*\*\s*;")
+        m = re.search(r"global:\s*(?P<body>.*?)\blocal:", text, re.S)
+        self.assertIsNotNone(m, "version script missing global:/local: sections")
+        exported = [
+            tok.strip().rstrip(";")
+            for tok in m.group("body").splitlines()
+            if tok.strip() and not tok.strip().startswith("/*")
+        ]
+        self.assertEqual(sorted(set(header_names) - set(exported)), [])
+        self.assertEqual(sorted(set(exported) - set(header_names)), [])
+        self.assertEqual(exported, header_names)
 
     def test_rgpot_integration_guide_covers_release_contract(self):
         readme = README.read_text(encoding="utf-8")
