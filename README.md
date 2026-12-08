@@ -11,8 +11,8 @@ dipole, polarizability, quadrupole, stress, optimization, and frequency calls.
 
 ## Documentation & integration status
 
-- **rgpot integration guide & release gate:** [`docs/rgpot-integration.md`](docs/rgpot-integration.md)
-- **rgpot release status & RTDB stanza ledger:** [`docs/rgpot-release-status.md`](docs/rgpot-release-status.md)
+- **rgpot integration guide & release gate:** [`docs/orgmode/reference/rgpot-integration.org`](docs/orgmode/reference/rgpot-integration.org)
+- **rgpot release status & RTDB stanza ledger:** [`docs/orgmode/reference/rgpot-release-status.org`](docs/orgmode/reference/rgpot-release-status.org)
 - **Quickstart & reference docs:** [`docs/orgmode/index.org`](docs/orgmode/index.org)
 
 ## rgpot integration contract
@@ -39,7 +39,7 @@ serialized messages. Method-specific calls such as
 `nwchemc_calculate_gradient_result_from_config()` are available when rgpot wants
 a narrower result carrier; frequency carriers include
 `PotentialResult.normalModes`, projected vibrational fields, and frequency
-thermochemistry scalar fields. See `docs/rgpot-integration.md` for the
+thermochemistry scalar fields. See `docs/orgmode/reference/rgpot-integration.org` for the
 merge/pr release gate, supported operation matrix, real-NWChem probes, and the
 NWPW stress probe.
 

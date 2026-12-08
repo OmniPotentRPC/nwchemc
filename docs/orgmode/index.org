@@ -69,7 +69,10 @@ and ~lib/$NWCHEM_TARGET~.
    :caption: Reference
 
    reference/architecture
+   reference/embed-config-model
    reference/nwchem-options
+   reference/rgpot-integration
+   reference/rgpot-release-status
    api/index
    changelog
 
