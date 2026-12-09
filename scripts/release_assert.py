@@ -23,7 +23,10 @@ def replace_one(pattern: str, repl: str, text: str, label: str) -> str:
 
 
 def meson_version() -> str:
-    match = re.search(r"version:\s*'([^']+)'", read("meson.build"))
+    meson_txt = read("meson.build")
+    if "version: files('version.txt')" in meson_txt:
+        return read("version.txt").strip()
+    match = re.search(r"version:\s*'([^']+)'", meson_txt)
     if not match:
         raise SystemExit("meson.build version not found")
     return match.group(1)
@@ -54,15 +57,18 @@ def cmake_version() -> str | None:
 
 
 def sync(version: str) -> None:
-    write(
-        "meson.build",
-        replace_one(
-            r"version:\s*'[^']+'",
-            f"version: '{version}'",
-            read("meson.build"),
-            "meson version",
-        ),
-    )
+    if "version: files('version.txt')" in read("meson.build"):
+        write("version.txt", f"{version}\n")
+    else:
+        write(
+            "meson.build",
+            replace_one(
+                r"version:\s*'[^']+'",
+                f"version: '{version}'",
+                read("meson.build"),
+                "meson version",
+            ),
+        )
     write(
         "towncrier.toml",
         replace_one(

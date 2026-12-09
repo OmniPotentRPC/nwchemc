@@ -5,6 +5,15 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- towncrier release notes start -->
 
+## [1.3.1](https://github.com/OmniPotentRPC/nwchemc/tree/v1.3.1) - 2026-12-08
+
+### Documentation
+
+- Restructured README and migrated documentation to Org-mode Sphinx with `robots.txt` and `llms.txt` SEO assets.
+
+### Development
+
+- Updated `scripts/release_assert.py` to support single-source `version.txt` in `meson.build`.
 ## [1.3.0](https://github.com/OmniPotentRPC/nwchemc/tree/v1.3.0) - 2026-08-10
 
 ### Added
