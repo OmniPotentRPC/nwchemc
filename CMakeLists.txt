@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(nwchemc VERSION 1.3.1 LANGUAGES C Fortran)
+project(nwchemc VERSION 1.3.2 LANGUAGES C Fortran)
 
 include(CTest)
 include(GNUInstallDirs)
@@ -139,7 +139,7 @@ if(NWCHEMC_NEEDS_CAPNP_C)
         "${CMAKE_COMMAND}" -E make_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/subprojects"
       COMMAND
-        git clone --depth 1
+        git clone
         "https://github.com/HaoZeke/capnp-fortran.git"
         "${CAPNP_FORTRAN_ROOT}"
       RESULT_VARIABLE _capnp_f_clone_rc

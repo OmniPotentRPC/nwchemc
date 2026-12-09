@@ -5,6 +5,12 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- towncrier release notes start -->
 
+## [1.3.2](https://github.com/OmniPotentRPC/nwchemc/tree/v1.3.2) - 2026-12-08
+
+### CI
+
+- Clone `capnp-fortran` with full history in `CMakeLists.txt` so pinned commit checkout succeeds.
+- Update `actions/upload-artifact` pin to `v7.0.2`.
 ## [1.3.1](https://github.com/OmniPotentRPC/nwchemc/tree/v1.3.1) - 2026-12-08
 
 ### Documentation
