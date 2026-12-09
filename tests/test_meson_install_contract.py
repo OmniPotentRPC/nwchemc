@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MESON = ROOT / "meson.build"
 README = ROOT / "README.md"
-RGPOT_GUIDE = ROOT / "docs" / "rgpot-integration.md"
+RGPOT_GUIDE = ROOT / "docs" / "orgmode" / "reference" / "rgpot-integration.org"
 RGPOT_RELEASE_GATE = ROOT / "scripts" / "rgpot_release_gate.py"
 
 RGPOT_RELEASE_TESTS = [

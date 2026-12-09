@@ -2,7 +2,8 @@
 
 (defun nwchemc-publish-with-pandoc ()
   (let ((base (expand-file-name "orgmode" default-directory))
-        (out-root (expand-file-name "source" default-directory)))
+        (out-root (expand-file-name "source" default-directory))
+        (lua-filter (expand-file-name "links.lua" default-directory)))
     (dolist (org-file (directory-files-recursively base "\\.org\\'"))
       (let* ((rel (file-relative-name org-file base))
              (rst-file
@@ -11,7 +12,9 @@
                out-root)))
         (make-directory (file-name-directory rst-file) t)
         (unless (= 0 (call-process "pandoc" nil "*nwchemc-pandoc*" t
-                                   "-f" "org" "-t" "rst"
+                                   "--from=org" "--to=rst"
+                                   "--standalone" "--wrap=none"
+                                   "--lua-filter" lua-filter
                                    org-file "-o" rst-file))
           (with-current-buffer "*nwchemc-pandoc*"
             (princ (buffer-string)))

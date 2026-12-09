@@ -9,7 +9,16 @@ ROOT = Path(__file__).resolve().parents[1]
 HEADER = Path(os.environ.get("NWCHEMC_HEADER_PATH", ROOT / "include" / "nwchemc.h"))
 README = Path(os.environ.get("NWCHEMC_README_PATH", ROOT / "README.md"))
 RGPOT_GUIDE = Path(
-    os.environ.get("NWCHEMC_RGPOT_GUIDE_PATH", ROOT / "docs" / "rgpot-integration.md")
+    os.environ.get(
+        "NWCHEMC_RGPOT_GUIDE_PATH",
+        ROOT / "docs" / "orgmode" / "reference" / "rgpot-integration.org",
+    )
+)
+RGPOT_STATUS = Path(
+    os.environ.get(
+        "NWCHEMC_RGPOT_STATUS_PATH",
+        ROOT / "docs" / "orgmode" / "reference" / "rgpot-release-status.org",
+    )
 )
 V2_PLAN = Path(
     os.environ.get(
@@ -50,11 +59,16 @@ def declared_abi_names(text):
     return unique_in_order(DECL_RE.findall(text))
 
 
-def readme_abi_block(text):
-    match = re.search(r"```c\n(?P<body>.*?)\n```", text, re.S)
-    if not match:
-        raise AssertionError("README.md does not contain a C ABI code block")
-    return match.group("body")
+def abi_doc_c_block(text):
+    for match in re.finditer(
+        r"#\+begin_src\s+[Cc]\n(?P<body>.*?)\n#\+end_src", text, re.S
+    ):
+        if "nwchemc_abi_version" in match.group("body"):
+            return match.group("body")
+    for match in re.finditer(r"```[Cc]\n(?P<body>.*?)\n```", text, re.S):
+        if "nwchemc_abi_version" in match.group("body"):
+            return match.group("body")
+    raise AssertionError("C ABI reference doc does not contain the C ABI declaration block")
 
 
 def v2_plan_current_state_block(text):
@@ -73,8 +87,9 @@ class ReadmeAbiSurfaceTest(unittest.TestCase):
 
     def test_readme_c_block_matches_header_exports(self):
         header_names = declared_abi_names(HEADER.read_text(encoding="utf-8"))
+        doc_source = RGPOT_STATUS if RGPOT_STATUS.exists() else README
         readme_names = declared_abi_names(
-            readme_abi_block(README.read_text(encoding="utf-8"))
+            abi_doc_c_block(doc_source.read_text(encoding="utf-8"))
         )
 
         missing = sorted(set(header_names) - set(readme_names))
@@ -97,8 +112,10 @@ class ReadmeAbiSurfaceTest(unittest.TestCase):
 
     def test_rgpot_integration_guide_covers_release_contract(self):
         readme = README.read_text(encoding="utf-8")
-        self.assertIn("docs/rgpot-integration.md", readme)
+        self.assertIn("docs/orgmode/reference/rgpot-integration.org", readme)
+        self.assertIn("docs/orgmode/reference/rgpot-release-status.org", readme)
         self.assertTrue(RGPOT_GUIDE.exists())
+        self.assertTrue(RGPOT_STATUS.exists())
 
         guide = RGPOT_GUIDE.read_text(encoding="utf-8")
         required_terms = [
