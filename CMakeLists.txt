@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(nwchemc VERSION 1.3.2 LANGUAGES C Fortran)
+project(nwchemc VERSION 1.3.3 LANGUAGES C Fortran)
 
 include(CTest)
 include(GNUInstallDirs)
@@ -130,14 +130,14 @@ if(NWCHEMC_NEEDS_CAPNP_C)
   # Public capnp-fortran: Fortran decode of NWChemParams (SCF family first).
   set(CAPNP_FORTRAN_PIN "3497d88abb5daf92e649a0cd7066237169bf4758")
   set(CAPNP_FORTRAN_ROOT
-    "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/capnp-fortran-0.1.0"
+    "${CMAKE_CURRENT_BINARY_DIR}/_deps/capnp-fortran-0.1.0"
   )
   if(NOT EXISTS "${CAPNP_FORTRAN_ROOT}/src/capnp.f90")
     message(STATUS "Fetching capnp-fortran ${CAPNP_FORTRAN_PIN}")
     execute_process(
       COMMAND
         "${CMAKE_COMMAND}" -E make_directory
-        "${CMAKE_CURRENT_SOURCE_DIR}/subprojects"
+        "${CMAKE_CURRENT_BINARY_DIR}/_deps"
       COMMAND
         git clone
         "https://github.com/HaoZeke/capnp-fortran.git"
