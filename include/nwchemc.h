@@ -10,6 +10,20 @@
  */
 #define NWCHEMC_ABI_VERSION 1
 
+#ifndef NWCHEMC_API
+#  if defined(_WIN32) || defined(__CYGWIN__)
+#    ifdef NWCHEMC_BUILDING_SHARED
+#      define NWCHEMC_API __declspec(dllexport)
+#    else
+#      define NWCHEMC_API
+#    endif
+#  elif defined(__GNUC__) || defined(__clang__)
+#    define NWCHEMC_API __attribute__((visibility("default")))
+#  else
+#    define NWCHEMC_API
+#  endif
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -44,7 +58,7 @@ typedef struct NWChemCSession NWChemCSession;
  * @param params_capnp_size_bytes Size of `params_capnp` in bytes.
  * @return 0 on success, -1 on parse or configuration failure.
  */
-int nwchemc_set_params(const void *params_capnp,
+NWCHEMC_API int nwchemc_set_params(const void *params_capnp,
                        size_t params_capnp_size_bytes);
 
 /**
@@ -55,7 +69,7 @@ int nwchemc_set_params(const void *params_capnp,
  * @param config_capnp_size_bytes Size of `config_capnp` in bytes.
  * @return 0 on success, -1 on parse or configuration failure.
  */
-int nwchemc_configure(const void *config_capnp,
+NWCHEMC_API int nwchemc_configure(const void *config_capnp,
                       size_t config_capnp_size_bytes);
 
 /**
@@ -71,7 +85,7 @@ int nwchemc_configure(const void *config_capnp,
  *        `n_atoms * 3`.
  * @return Calculation result and status message.
  */
-NWChemCResult nwchemc_energy_gradient(
+NWCHEMC_API NWChemCResult nwchemc_energy_gradient(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *grad_h_bohr);
@@ -82,7 +96,7 @@ NWChemCResult nwchemc_energy_gradient(
  * Same configuration carrier as gradient/hessian entry points. Prefer this
  * when callers only need the scalar energy for sampling or acceptance tests.
  */
-NWChemCResult nwchemc_energy(int n_atoms, const double *positions_ang,
+NWCHEMC_API NWChemCResult nwchemc_energy(int n_atoms, const double *positions_ang,
                              const int *atomic_numbers,
                              const void *params_capnp,
                              size_t params_capnp_size_bytes);
@@ -94,7 +108,7 @@ NWChemCResult nwchemc_energy(int n_atoms, const double *positions_ang,
  * Output buffer layout matches `nwchemc_energy_gradient()`: length
  * `n_atoms * 3`.
  */
-NWChemCResult nwchemc_energy_forces(
+NWCHEMC_API NWChemCResult nwchemc_energy_forces(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *forces_h_bohr);
@@ -112,7 +126,7 @@ NWChemCResult nwchemc_energy_forces(
  *        length `(n_atoms * 3) * (n_atoms * 3)`.
  * @return Calculation result and status message.
  */
-NWChemCResult nwchemc_hessian(
+NWCHEMC_API NWChemCResult nwchemc_hessian(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *hessian_h_bohr2);
@@ -130,7 +144,7 @@ NWChemCResult nwchemc_hessian(
  * @return Calculation result and status message. `energy_h` carries the
  *         associated total energy in Hartree when available.
  */
-NWChemCResult nwchemc_dipole(
+NWCHEMC_API NWChemCResult nwchemc_dipole(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *dipole_au);
@@ -142,7 +156,7 @@ NWChemCResult nwchemc_dipole(
  *        length 12: frequency, xx, xy, xz, yy, yz, zz, eigenvalues 1-3,
  *        isotropic, anisotropic.
  */
-NWChemCResult nwchemc_polarizability(
+NWCHEMC_API NWChemCResult nwchemc_polarizability(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *polarizability_au);
@@ -161,7 +175,7 @@ NWChemCResult nwchemc_polarizability(
  * @return Calculation result and status message. `energy_h` carries the
  *         associated total energy in Hartree when available.
  */
-NWChemCResult nwchemc_quadrupole(
+NWCHEMC_API NWChemCResult nwchemc_quadrupole(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *quadrupole_au);
@@ -180,7 +194,7 @@ NWChemCResult nwchemc_quadrupole(
  * @return Calculation result and status message. `energy_h` carries the
  *         associated total energy in Hartree when available.
  */
-NWChemCResult nwchemc_stress(
+NWCHEMC_API NWChemCResult nwchemc_stress(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *stress_au);
@@ -199,7 +213,7 @@ NWChemCResult nwchemc_stress(
  * @return Calculation result and status message. `energy_h` carries the final
  *         optimized energy in Hartree when available.
  */
-NWChemCResult nwchemc_optimize(
+NWCHEMC_API NWChemCResult nwchemc_optimize(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *optimized_positions_ang);
@@ -212,7 +226,7 @@ NWChemCResult nwchemc_optimize(
  * and receives the atomic-unit IR intensity values stored by NWChem under
  * `vib:intensities`; entries are zero when NWChem does not store intensities.
  */
-NWChemCResult nwchemc_frequencies(
+NWCHEMC_API NWChemCResult nwchemc_frequencies(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *frequencies_cm1, double *intensities_au);
@@ -220,7 +234,7 @@ NWChemCResult nwchemc_frequencies(
 /**
  * @brief Compute energy and nuclear gradient from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_energy_gradient_from_config(
+NWCHEMC_API NWChemCResult nwchemc_energy_gradient_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *grad_h_bohr);
@@ -228,14 +242,14 @@ NWChemCResult nwchemc_energy_gradient_from_config(
 /**
  * @brief Compute total energy from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_energy_from_config(
+NWCHEMC_API NWChemCResult nwchemc_energy_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes);
 
 /**
  * @brief Compute energy and nuclear forces from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_energy_forces_from_config(
+NWCHEMC_API NWChemCResult nwchemc_energy_forces_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *forces_h_bohr);
@@ -243,7 +257,7 @@ NWChemCResult nwchemc_energy_forces_from_config(
 /**
  * @brief Compute a Cartesian nuclear Hessian from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_hessian_from_config(
+NWCHEMC_API NWChemCResult nwchemc_hessian_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *hessian_h_bohr2);
@@ -251,13 +265,13 @@ NWChemCResult nwchemc_hessian_from_config(
 /**
  * @brief Compute total electric dipole from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_dipole_from_config(
+NWCHEMC_API NWChemCResult nwchemc_dipole_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *dipole_au);
 
 /** @brief Compute the NWChem polarizability response from a `PotentialConfig`. */
-NWChemCResult nwchemc_polarizability_from_config(
+NWCHEMC_API NWChemCResult nwchemc_polarizability_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *polarizability_au);
@@ -265,7 +279,7 @@ NWChemCResult nwchemc_polarizability_from_config(
 /**
  * @brief Compute total traceless electric quadrupole from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_quadrupole_from_config(
+NWCHEMC_API NWChemCResult nwchemc_quadrupole_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *quadrupole_au);
@@ -273,7 +287,7 @@ NWChemCResult nwchemc_quadrupole_from_config(
 /**
  * @brief Compute stress tensor from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_stress_from_config(
+NWCHEMC_API NWChemCResult nwchemc_stress_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *stress_au);
@@ -281,7 +295,7 @@ NWChemCResult nwchemc_stress_from_config(
 /**
  * @brief Optimize an atomic configuration from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_optimize_from_config(
+NWCHEMC_API NWChemCResult nwchemc_optimize_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *optimized_positions_ang);
@@ -289,7 +303,7 @@ NWChemCResult nwchemc_optimize_from_config(
 /**
  * @brief Compute harmonic vibrational frequencies from a `PotentialConfig`.
  */
-NWChemCResult nwchemc_frequencies_from_config(
+NWCHEMC_API NWChemCResult nwchemc_frequencies_from_config(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *config_capnp, size_t config_capnp_size_bytes,
     double *frequencies_cm1, double *intensities_au);
@@ -301,7 +315,7 @@ NWChemCResult nwchemc_frequencies_from_config(
  * buffer produced by pycapnp, capnp-c, or mmap-backed storage and release it
  * after this call returns.
  */
-NWChemCSession *nwchemc_session_create(const void *params_capnp,
+NWCHEMC_API NWChemCSession *nwchemc_session_create(const void *params_capnp,
                                        size_t params_capnp_size_bytes);
 
 /**
@@ -310,7 +324,7 @@ NWChemCSession *nwchemc_session_create(const void *params_capnp,
  * The `nwchem` union arm supplies the same `NWChemParams` payload accepted by
  * `nwchemc_session_create()`.
  */
-NWChemCSession *
+NWCHEMC_API NWChemCSession *
 nwchemc_session_create_from_config(const void *config_capnp,
                                    size_t config_capnp_size_bytes);
 
@@ -321,7 +335,7 @@ nwchemc_session_create_from_config(const void *config_capnp,
  * an evaluation call. After that point, create a separate session for a new
  * configuration.
  */
-int nwchemc_session_set_params(NWChemCSession *session,
+NWCHEMC_API int nwchemc_session_set_params(NWChemCSession *session,
                                const void *params_capnp,
                                size_t params_capnp_size_bytes);
 
@@ -331,7 +345,7 @@ int nwchemc_session_set_params(NWChemCSession *session,
  * Configuration is accepted only before the session has accepted a topology
  * from an evaluation call.
  */
-int nwchemc_session_configure(NWChemCSession *session,
+NWCHEMC_API int nwchemc_session_configure(NWChemCSession *session,
                               const void *config_capnp,
                               size_t config_capnp_size_bytes);
 
@@ -341,17 +355,17 @@ int nwchemc_session_configure(NWChemCSession *session,
  * The installed `NWChemParams` remain in place. Evaluation with a new atom
  * count or ordered species list establishes the replacement topology.
  */
-int nwchemc_session_reset_topology(NWChemCSession *session);
+NWCHEMC_API int nwchemc_session_reset_topology(NWChemCSession *session);
 
 /**
  * @brief Release a persistent evaluation session.
  */
-void nwchemc_session_destroy(NWChemCSession *session);
+NWCHEMC_API void nwchemc_session_destroy(NWChemCSession *session);
 
 /**
  * @brief Compute energy and gradient using a persistent session.
  */
-NWChemCResult
+NWCHEMC_API NWChemCResult
 nwchemc_session_energy_gradient(NWChemCSession *session, int n_atoms,
                                 const double *positions_ang,
                                 const int *atomic_numbers,
@@ -360,14 +374,14 @@ nwchemc_session_energy_gradient(NWChemCSession *session, int n_atoms,
 /**
  * @brief Compute energy using a persistent session.
  */
-NWChemCResult nwchemc_session_energy(NWChemCSession *session, int n_atoms,
+NWCHEMC_API NWChemCResult nwchemc_session_energy(NWChemCSession *session, int n_atoms,
                                      const double *positions_ang,
                                      const int *atomic_numbers);
 
 /**
  * @brief Compute energy and forces using a persistent session.
  */
-NWChemCResult nwchemc_session_energy_forces(NWChemCSession *session,
+NWCHEMC_API NWChemCResult nwchemc_session_energy_forces(NWChemCSession *session,
                                             int n_atoms,
                                             const double *positions_ang,
                                             const int *atomic_numbers,
@@ -376,7 +390,7 @@ NWChemCResult nwchemc_session_energy_forces(NWChemCSession *session,
 /**
  * @brief Compute total electric dipole using a persistent session.
  */
-NWChemCResult nwchemc_session_dipole(NWChemCSession *session, int n_atoms,
+NWCHEMC_API NWChemCResult nwchemc_session_dipole(NWChemCSession *session, int n_atoms,
                                      const double *positions_ang,
                                      const int *atomic_numbers,
                                      double *dipole_au);
@@ -384,14 +398,14 @@ NWChemCResult nwchemc_session_dipole(NWChemCSession *session, int n_atoms,
 /**
  * @brief Compute the NWChem polarizability response using a persistent session.
  */
-NWChemCResult nwchemc_session_polarizability(
+NWCHEMC_API NWChemCResult nwchemc_session_polarizability(
     NWChemCSession *session, int n_atoms, const double *positions_ang,
     const int *atomic_numbers, double *polarizability_au);
 
 /**
  * @brief Compute total traceless electric quadrupole using a persistent session.
  */
-NWChemCResult nwchemc_session_quadrupole(NWChemCSession *session, int n_atoms,
+NWCHEMC_API NWChemCResult nwchemc_session_quadrupole(NWChemCSession *session, int n_atoms,
                                          const double *positions_ang,
                                          const int *atomic_numbers,
                                          double *quadrupole_au);
@@ -399,7 +413,7 @@ NWChemCResult nwchemc_session_quadrupole(NWChemCSession *session, int n_atoms,
 /**
  * @brief Optimize an atomic configuration using a persistent session.
  */
-NWChemCResult nwchemc_session_optimize(NWChemCSession *session, int n_atoms,
+NWCHEMC_API NWChemCResult nwchemc_session_optimize(NWChemCSession *session, int n_atoms,
                                        const double *positions_ang,
                                        const int *atomic_numbers,
                                        double *optimized_positions_ang);
@@ -407,7 +421,7 @@ NWChemCResult nwchemc_session_optimize(NWChemCSession *session, int n_atoms,
 /**
  * @brief Compute harmonic vibrational frequencies using a persistent session.
  */
-NWChemCResult nwchemc_session_frequencies(
+NWCHEMC_API NWChemCResult nwchemc_session_frequencies(
     NWChemCSession *session, int n_atoms, const double *positions_ang,
     const int *atomic_numbers, double *frequencies_cm1,
     double *intensities_au);
@@ -427,7 +441,7 @@ NWChemCResult nwchemc_session_frequencies(
  * @param forces_h_bohr Output force array in Hartree/Bohr.
  * @param forces_len Number of doubles available in `forces_h_bohr`.
  */
-NWChemCResult nwchemc_session_calculate_forces(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_forces(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *forces_h_bohr,
     size_t forces_len);
@@ -444,7 +458,7 @@ NWChemCResult nwchemc_session_calculate_forces(
  * @param gradient_h_bohr Output gradient array in Hartree/Bohr.
  * @param gradient_len Number of doubles available in `gradient_h_bohr`.
  */
-NWChemCResult nwchemc_session_calculate_gradient(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_gradient(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *gradient_h_bohr,
     size_t gradient_len);
@@ -455,7 +469,7 @@ NWChemCResult nwchemc_session_calculate_gradient(
  * This is the session-oriented energy-only potential loop entry point. The
  * returned scalar energy is in Hartree.
  */
-NWChemCResult nwchemc_session_calculate_energy(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_energy(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes);
 
@@ -465,7 +479,7 @@ NWChemCResult nwchemc_session_calculate_energy(
  * This is the one-shot Cap'n Proto force entry point for callers that do not
  * keep a persistent session. The force buffer is returned in Hartree/Bohr.
  */
-NWChemCResult nwchemc_calculate_forces(
+NWCHEMC_API NWChemCResult nwchemc_calculate_forces(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *forces_h_bohr, size_t forces_len);
@@ -477,7 +491,7 @@ NWChemCResult nwchemc_calculate_forces(
  * not keep a persistent session. The gradient buffer is returned in
  * Hartree/Bohr.
  */
-NWChemCResult nwchemc_calculate_gradient(
+NWCHEMC_API NWChemCResult nwchemc_calculate_gradient(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *gradient_h_bohr, size_t gradient_len);
@@ -485,7 +499,7 @@ NWChemCResult nwchemc_calculate_gradient(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> raw forces`.
  */
-NWChemCResult nwchemc_calculate_forces_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_forces_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *forces_h_bohr, size_t forces_len);
@@ -493,7 +507,7 @@ NWChemCResult nwchemc_calculate_forces_from_config(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> raw gradient`.
  */
-NWChemCResult nwchemc_calculate_gradient_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_gradient_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *gradient_h_bohr, size_t gradient_len);
@@ -504,14 +518,14 @@ NWChemCResult nwchemc_calculate_gradient_from_config(
  * This is the one-shot Cap'n Proto energy entry point for callers that do not
  * keep a persistent session. The returned scalar energy is in Hartree.
  */
-NWChemCResult nwchemc_calculate_energy(
+NWCHEMC_API NWChemCResult nwchemc_calculate_energy(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> scalar energy`.
  */
-NWChemCResult nwchemc_calculate_energy_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_energy_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
@@ -522,7 +536,7 @@ NWChemCResult nwchemc_calculate_energy_from_config(
  * unpacked flat `PotentialResult` message with only its `energy` field
  * populated. The function does not initialize or evaluate NWChem.
  */
-size_t nwchemc_energy_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_energy_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
@@ -536,7 +550,7 @@ size_t nwchemc_energy_result_size_for_force_input(
  * returns `ok == 0`, writes the required byte count to
  * `potential_result_capnp_size_bytes`, and does not evaluate NWChem.
  */
-NWChemCResult nwchemc_session_calculate_energy_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_energy_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
@@ -545,7 +559,7 @@ NWChemCResult nwchemc_session_calculate_energy_result(
 /**
  * @brief One-shot `NWChemParams + ForceInput -> PotentialResult.energy`.
  */
-NWChemCResult nwchemc_calculate_energy_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_energy_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -555,7 +569,7 @@ NWChemCResult nwchemc_calculate_energy_result(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.energy`.
  */
-NWChemCResult nwchemc_calculate_energy_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_energy_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -569,7 +583,7 @@ NWChemCResult nwchemc_calculate_energy_result_from_config(
  * unpacked flat `PotentialResult` message with `energy` and `forces`
  * populated. The function does not initialize or evaluate NWChem.
  */
-size_t nwchemc_forces_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_forces_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
@@ -579,7 +593,7 @@ size_t nwchemc_forces_result_size_for_force_input(
  * unpacked flat `PotentialResult` message with `energy` and `gradient`
  * populated. The function does not initialize or evaluate NWChem.
  */
-size_t nwchemc_gradient_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_gradient_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
@@ -589,7 +603,7 @@ size_t nwchemc_gradient_result_size_for_force_input(
  * `PotentialResult.energy` and `PotentialResult.forces` using the
  * `ForceInput` result units.
  */
-NWChemCResult nwchemc_session_calculate_forces_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_forces_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
@@ -602,7 +616,7 @@ NWChemCResult nwchemc_session_calculate_forces_result(
  * writes `PotentialResult.energy` and `PotentialResult.gradient` using the
  * `ForceInput` result units.
  */
-NWChemCResult nwchemc_session_calculate_gradient_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_gradient_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
@@ -611,7 +625,7 @@ NWChemCResult nwchemc_session_calculate_gradient_result(
 /**
  * @brief One-shot `NWChemParams + ForceInput -> PotentialResult.forces`.
  */
-NWChemCResult nwchemc_calculate_forces_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_forces_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -621,7 +635,7 @@ NWChemCResult nwchemc_calculate_forces_result(
 /**
  * @brief One-shot `NWChemParams + ForceInput -> PotentialResult.gradient`.
  */
-NWChemCResult nwchemc_calculate_gradient_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_gradient_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -631,7 +645,7 @@ NWChemCResult nwchemc_calculate_gradient_result(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.forces`.
  */
-NWChemCResult nwchemc_calculate_forces_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_forces_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -641,7 +655,7 @@ NWChemCResult nwchemc_calculate_forces_result_from_config(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.gradient`.
  */
-NWChemCResult nwchemc_calculate_gradient_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_gradient_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -662,7 +676,7 @@ NWChemCResult nwchemc_calculate_gradient_result_from_config(
  * returns `ok == 0`, writes the required byte count to
  * `potential_result_capnp_size_bytes`, and does not evaluate NWChem.
  */
-NWChemCResult nwchemc_session_calculate_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
@@ -681,7 +695,7 @@ NWChemCResult nwchemc_session_calculate_result(
  * `potential_result_capnp_size_bytes`, and does not initialize or evaluate
  * NWChem.
  */
-NWChemCResult nwchemc_calculate_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -692,7 +706,7 @@ NWChemCResult nwchemc_calculate_result(
  * @brief Compute one `PotentialConfig + ForceInput` step and write
  * `PotentialResult`.
  */
-NWChemCResult nwchemc_calculate_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -706,7 +720,7 @@ NWChemCResult nwchemc_calculate_result_from_config(
  * keep a persistent session. The dense row-major Hessian is returned in
  * Hartree/Bohr^2.
  */
-NWChemCResult nwchemc_calculate_hessian(
+NWCHEMC_API NWChemCResult nwchemc_calculate_hessian(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *hessian_h_bohr2, size_t hessian_len);
@@ -714,7 +728,7 @@ NWChemCResult nwchemc_calculate_hessian(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> raw Hessian`.
  */
-NWChemCResult nwchemc_calculate_hessian_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_hessian_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *hessian_h_bohr2, size_t hessian_len);
@@ -726,7 +740,7 @@ NWChemCResult nwchemc_calculate_hessian_from_config(
  * unpacked flat `PotentialResult` message with its `hessian` field populated.
  * The function does not initialize or evaluate NWChem.
  */
-size_t nwchemc_hessian_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_hessian_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
@@ -735,7 +749,7 @@ size_t nwchemc_hessian_result_size_for_force_input(
  * The Hessian values are converted from Hartree/Bohr^2 to
  * `ForceInput.energyUnit / ForceInput.lengthUnit^2`.
  */
-NWChemCResult nwchemc_session_calculate_hessian_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_hessian_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
@@ -744,7 +758,7 @@ NWChemCResult nwchemc_session_calculate_hessian_result(
 /**
  * @brief One-shot `NWChemParams + ForceInput -> PotentialResult.hessian`.
  */
-NWChemCResult nwchemc_calculate_hessian_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_hessian_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -754,7 +768,7 @@ NWChemCResult nwchemc_calculate_hessian_result(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.hessian`.
  */
-NWChemCResult nwchemc_calculate_hessian_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_hessian_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -767,30 +781,30 @@ NWChemCResult nwchemc_calculate_hessian_result_from_config(
  * This is the one-shot Cap'n Proto dipole entry point for callers that do not
  * keep a persistent session. The three-vector is returned in atomic units.
  */
-NWChemCResult nwchemc_calculate_dipole(
+NWCHEMC_API NWChemCResult nwchemc_calculate_dipole(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *dipole_au, size_t dipole_len);
 
 /** @brief One-shot `PotentialConfig + ForceInput -> raw dipole`. */
-NWChemCResult nwchemc_calculate_dipole_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_dipole_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *dipole_au, size_t dipole_len);
 
 /** @brief Return the byte count needed for a dipole `PotentialResult`. */
-size_t nwchemc_dipole_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_dipole_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /** @brief Compute one `ForceInput` dipole and write `PotentialResult.dipole`. */
-NWChemCResult nwchemc_session_calculate_dipole_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_dipole_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
     size_t *potential_result_capnp_size_bytes);
 
 /** @brief One-shot `NWChemParams + ForceInput -> PotentialResult.dipole`. */
-NWChemCResult nwchemc_calculate_dipole_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_dipole_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -798,7 +812,7 @@ NWChemCResult nwchemc_calculate_dipole_result(
     size_t *potential_result_capnp_size_bytes);
 
 /** @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.dipole`. */
-NWChemCResult nwchemc_calculate_dipole_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_dipole_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -811,26 +825,26 @@ NWChemCResult nwchemc_calculate_dipole_result_from_config(
  * The 12 values are returned in atomic units: frequency, xx, xy, xz, yy, yz,
  * zz, eigenvalues 1-3, isotropic, anisotropic.
  */
-NWChemCResult nwchemc_calculate_polarizability(
+NWCHEMC_API NWChemCResult nwchemc_calculate_polarizability(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *polarizability_au, size_t polarizability_len);
 
 /** @brief One-shot `PotentialConfig + ForceInput -> raw polarizability`. */
-NWChemCResult nwchemc_calculate_polarizability_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_polarizability_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *polarizability_au, size_t polarizability_len);
 
 /** @brief Return the byte count needed for a polarizability `PotentialResult`. */
-size_t nwchemc_polarizability_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_polarizability_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
  * @brief Compute one `ForceInput` polarizability and write
  * `PotentialResult.polarizability`.
  */
-NWChemCResult nwchemc_session_calculate_polarizability_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_polarizability_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
@@ -839,7 +853,7 @@ NWChemCResult nwchemc_session_calculate_polarizability_result(
 /**
  * @brief One-shot `NWChemParams + ForceInput -> PotentialResult.polarizability`.
  */
-NWChemCResult nwchemc_calculate_polarizability_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_polarizability_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -849,7 +863,7 @@ NWChemCResult nwchemc_calculate_polarizability_result(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.polarizability`.
  */
-NWChemCResult nwchemc_calculate_polarizability_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_polarizability_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -863,33 +877,33 @@ NWChemCResult nwchemc_calculate_polarizability_result_from_config(
  * not keep a persistent session. The six tensor components are returned in
  * atomic units as `xx, xy, xz, yy, yz, zz`.
  */
-NWChemCResult nwchemc_calculate_quadrupole(
+NWCHEMC_API NWChemCResult nwchemc_calculate_quadrupole(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *quadrupole_au, size_t quadrupole_len);
 
 /** @brief One-shot `PotentialConfig + ForceInput -> raw quadrupole`. */
-NWChemCResult nwchemc_calculate_quadrupole_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_quadrupole_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *quadrupole_au, size_t quadrupole_len);
 
 /** @brief Return the byte count needed for a quadrupole `PotentialResult`. */
-size_t nwchemc_quadrupole_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_quadrupole_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
  * @brief Compute one `ForceInput` quadrupole and write
  * `PotentialResult.quadrupole`.
  */
-NWChemCResult nwchemc_session_calculate_quadrupole_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_quadrupole_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
     size_t *potential_result_capnp_size_bytes);
 
 /** @brief One-shot `NWChemParams + ForceInput -> PotentialResult.quadrupole`. */
-NWChemCResult nwchemc_calculate_quadrupole_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_quadrupole_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -899,7 +913,7 @@ NWChemCResult nwchemc_calculate_quadrupole_result(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.quadrupole`.
  */
-NWChemCResult nwchemc_calculate_quadrupole_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_quadrupole_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -913,19 +927,19 @@ NWChemCResult nwchemc_calculate_quadrupole_result_from_config(
  * keep a persistent session. The nine tensor components are returned in
  * NWChem atomic stress units in row-major 3x3 order.
  */
-NWChemCResult nwchemc_calculate_stress(
+NWCHEMC_API NWChemCResult nwchemc_calculate_stress(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *stress_au, size_t stress_len);
 
 /** @brief One-shot `PotentialConfig + ForceInput -> raw stress`. */
-NWChemCResult nwchemc_calculate_stress_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_stress_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *stress_au, size_t stress_len);
 
 /** @brief Return the byte count needed for a stress `PotentialResult`. */
-size_t nwchemc_stress_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_stress_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
@@ -934,14 +948,14 @@ size_t nwchemc_stress_result_size_for_force_input(
  * Stress values are converted from NWChem atomic stress units to
  * `ForceInput.energyUnit / ForceInput.lengthUnit^3`.
  */
-NWChemCResult nwchemc_session_calculate_stress_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_stress_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
     size_t *potential_result_capnp_size_bytes);
 
 /** @brief One-shot `NWChemParams + ForceInput -> PotentialResult.stress`. */
-NWChemCResult nwchemc_calculate_stress_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_stress_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -949,7 +963,7 @@ NWChemCResult nwchemc_calculate_stress_result(
     size_t *potential_result_capnp_size_bytes);
 
 /** @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.stress`. */
-NWChemCResult nwchemc_calculate_stress_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_stress_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -963,19 +977,19 @@ NWChemCResult nwchemc_calculate_stress_result_from_config(
  * do not keep a persistent session. The output coordinates are returned in
  * Angstrom with length `n_atoms * 3`.
  */
-NWChemCResult nwchemc_calculate_optimize(
+NWCHEMC_API NWChemCResult nwchemc_calculate_optimize(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *optimized_positions_ang, size_t optimized_positions_len);
 
 /** @brief One-shot `PotentialConfig + ForceInput -> raw optimized positions`. */
-NWChemCResult nwchemc_calculate_optimize_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_optimize_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *optimized_positions_ang, size_t optimized_positions_len);
 
 /** @brief Return the byte count needed for an optimization `PotentialResult`. */
-size_t nwchemc_optimize_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_optimize_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
@@ -985,7 +999,7 @@ size_t nwchemc_optimize_result_size_for_force_input(
  * Final coordinates are converted from Angstrom to `ForceInput.lengthUnit`;
  * `PotentialResult.energy` uses `ForceInput.energyUnit`.
  */
-NWChemCResult nwchemc_session_calculate_optimize_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_optimize_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
@@ -994,7 +1008,7 @@ NWChemCResult nwchemc_session_calculate_optimize_result(
 /**
  * @brief One-shot `NWChemParams + ForceInput -> PotentialResult.optimizedPos`.
  */
-NWChemCResult nwchemc_calculate_optimize_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_optimize_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -1004,7 +1018,7 @@ NWChemCResult nwchemc_calculate_optimize_result(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.optimizedPos`.
  */
-NWChemCResult nwchemc_calculate_optimize_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_optimize_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -1018,7 +1032,7 @@ NWChemCResult nwchemc_calculate_optimize_result_from_config(
  * not keep a persistent session. The frequency output length is `n_atoms * 3`;
  * the intensity output is optional and uses the same length.
  */
-NWChemCResult nwchemc_calculate_frequencies(
+NWCHEMC_API NWChemCResult nwchemc_calculate_frequencies(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *frequencies_cm1, size_t frequencies_len, double *intensities_au,
@@ -1033,7 +1047,7 @@ NWChemCResult nwchemc_calculate_frequencies(
  * `thermochemistry` stores zero-point energy, thermal energy, thermal enthalpy,
  * entropy, and constant-volume heat capacity in NWChem native units.
  */
-NWChemCResult nwchemc_calculate_frequencies_detail(
+NWCHEMC_API NWChemCResult nwchemc_calculate_frequencies_detail(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *frequencies_cm1, size_t frequencies_len, double *intensities_au,
@@ -1045,7 +1059,7 @@ NWChemCResult nwchemc_calculate_frequencies_detail(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> raw harmonic frequencies`.
  */
-NWChemCResult nwchemc_calculate_frequencies_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_frequencies_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *frequencies_cm1, size_t frequencies_len, double *intensities_au,
@@ -1054,7 +1068,7 @@ NWChemCResult nwchemc_calculate_frequencies_from_config(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> raw detailed frequencies`.
  */
-NWChemCResult nwchemc_calculate_frequencies_detail_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_frequencies_detail_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     double *frequencies_cm1, size_t frequencies_len, double *intensities_au,
@@ -1064,7 +1078,7 @@ NWChemCResult nwchemc_calculate_frequencies_detail_from_config(
     double *thermochemistry, size_t thermochemistry_len);
 
 /** @brief Return the byte count needed for a frequencies `PotentialResult`. */
-size_t nwchemc_frequencies_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_frequencies_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
@@ -1073,7 +1087,7 @@ size_t nwchemc_frequencies_result_size_for_force_input(
  * `PotentialResult.frequencies` is in cm^-1 and
  * `PotentialResult.intensities` is in atomic units.
  */
-NWChemCResult nwchemc_session_calculate_frequencies_result(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_frequencies_result(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, void *potential_result_capnp,
     size_t potential_result_capnp_capacity_bytes,
@@ -1082,7 +1096,7 @@ NWChemCResult nwchemc_session_calculate_frequencies_result(
 /**
  * @brief One-shot `NWChemParams + ForceInput -> PotentialResult.frequencies`.
  */
-NWChemCResult nwchemc_calculate_frequencies_result(
+NWCHEMC_API NWChemCResult nwchemc_calculate_frequencies_result(
     const void *params_capnp, size_t params_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -1092,7 +1106,7 @@ NWChemCResult nwchemc_calculate_frequencies_result(
 /**
  * @brief One-shot `PotentialConfig + ForceInput -> PotentialResult.frequencies`.
  */
-NWChemCResult nwchemc_calculate_frequencies_result_from_config(
+NWCHEMC_API NWChemCResult nwchemc_calculate_frequencies_result_from_config(
     const void *config_capnp, size_t config_capnp_size_bytes,
     const void *force_input_capnp, size_t force_input_capnp_size_bytes,
     void *potential_result_capnp,
@@ -1108,7 +1122,7 @@ NWChemCResult nwchemc_calculate_frequencies_result_from_config(
  * does not initialize or evaluate NWChem. It returns 0 when the `ForceInput`
  * message is invalid or too large for the C ABI.
  */
-size_t nwchemc_potential_result_size_for_force_input(
+NWCHEMC_API size_t nwchemc_potential_result_size_for_force_input(
     const void *force_input_capnp, size_t force_input_capnp_size_bytes);
 
 /**
@@ -1124,7 +1138,7 @@ size_t nwchemc_potential_result_size_for_force_input(
  * `capabilities_capnp == NULL`, `capabilities_capnp_capacity_bytes == 0`)
  * returns -1 with `*capabilities_capnp_size_bytes` set to the required size.
  */
-int nwchemc_capabilities_result(void *capabilities_capnp,
+NWCHEMC_API int nwchemc_capabilities_result(void *capabilities_capnp,
                                 size_t capabilities_capnp_capacity_bytes,
                                 size_t *capabilities_capnp_size_bytes);
 
@@ -1141,7 +1155,7 @@ int nwchemc_capabilities_result(void *capabilities_capnp,
  * @param hessian_h_bohr2 Output Hessian buffer in Hartree/Bohr^2.
  * @param hessian_len Number of doubles available in `hessian_h_bohr2`.
  */
-NWChemCResult nwchemc_session_calculate_hessian(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_hessian(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *hessian_h_bohr2,
     size_t hessian_len);
@@ -1159,7 +1173,7 @@ NWChemCResult nwchemc_session_calculate_hessian(
  * @param dipole_au Output total dipole vector in atomic units.
  * @param dipole_len Number of doubles available in `dipole_au`.
  */
-NWChemCResult nwchemc_session_calculate_dipole(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_dipole(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *dipole_au, size_t dipole_len);
 
@@ -1168,7 +1182,7 @@ NWChemCResult nwchemc_session_calculate_dipole(
  *
  * The output stores NWChem `aoresponse:alpha` in atomic units.
  */
-NWChemCResult nwchemc_session_calculate_polarizability(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_polarizability(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *polarizability_au,
     size_t polarizability_len);
@@ -1187,7 +1201,7 @@ NWChemCResult nwchemc_session_calculate_polarizability(
  * @param quadrupole_au Output quadrupole tensor components in atomic units.
  * @param quadrupole_len Number of doubles available in `quadrupole_au`.
  */
-NWChemCResult nwchemc_session_calculate_quadrupole(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_quadrupole(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *quadrupole_au,
     size_t quadrupole_len);
@@ -1206,7 +1220,7 @@ NWChemCResult nwchemc_session_calculate_quadrupole(
  * @param stress_au Output stress tensor in NWChem atomic stress units.
  * @param stress_len Number of doubles available in `stress_au`.
  */
-NWChemCResult nwchemc_session_calculate_stress(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_stress(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *stress_au,
     size_t stress_len);
@@ -1225,7 +1239,7 @@ NWChemCResult nwchemc_session_calculate_stress(
  * @param optimized_positions_len Number of doubles available in
  *        `optimized_positions_ang`.
  */
-NWChemCResult nwchemc_session_calculate_optimize(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_optimize(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *optimized_positions_ang,
     size_t optimized_positions_len);
@@ -1238,7 +1252,7 @@ NWChemCResult nwchemc_session_calculate_optimize(
  * The frequency output is returned in cm^-1 with length `n_atoms * 3`.
  * Atomic-unit intensity output is optional and uses the same length.
  */
-NWChemCResult nwchemc_session_calculate_frequencies(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_frequencies(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *frequencies_cm1,
     size_t frequencies_len, double *intensities_au, size_t intensities_len);
@@ -1248,7 +1262,7 @@ NWChemCResult nwchemc_session_calculate_frequencies(
  *
  * Buffer lengths match `nwchemc_calculate_frequencies_detail()`.
  */
-NWChemCResult nwchemc_session_calculate_frequencies_detail(
+NWCHEMC_API NWChemCResult nwchemc_session_calculate_frequencies_detail(
     NWChemCSession *session, const void *force_input_capnp,
     size_t force_input_capnp_size_bytes, double *frequencies_cm1,
     size_t frequencies_len, double *intensities_au, size_t intensities_len,
@@ -1260,7 +1274,7 @@ NWChemCResult nwchemc_session_calculate_frequencies_detail(
 /**
  * @brief Compute stress using a persistent session.
  */
-NWChemCResult nwchemc_session_stress(NWChemCSession *session, int n_atoms,
+NWCHEMC_API NWChemCResult nwchemc_session_stress(NWChemCSession *session, int n_atoms,
                                      const double *positions_ang,
                                      const int *atomic_numbers,
                                      double *stress_au);
@@ -1268,7 +1282,7 @@ NWChemCResult nwchemc_session_stress(NWChemCSession *session, int n_atoms,
 /**
  * @brief Compute Hessian using a persistent session.
  */
-NWChemCResult nwchemc_session_hessian(NWChemCSession *session, int n_atoms,
+NWCHEMC_API NWChemCResult nwchemc_session_hessian(NWChemCSession *session, int n_atoms,
                                       const double *positions_ang,
                                       const int *atomic_numbers,
                                       double *hessian_h_bohr2);
@@ -1276,14 +1290,14 @@ NWChemCResult nwchemc_session_hessian(NWChemCSession *session, int n_atoms,
 /**
  * @brief Return the compiled library version string.
  */
-const char *nwchemc_version(void);
+NWCHEMC_API const char *nwchemc_version(void);
 
 /**
  * @brief Return the numeric ABI generation of the compiled library.
  *
  * Compare against the `NWCHEMC_ABI_VERSION` the consumer compiled with.
  */
-int nwchemc_abi_version(void);
+NWCHEMC_API int nwchemc_abi_version(void);
 
 /**
  * @brief Diagnostic message for the most recent int-returning configuration
@@ -1293,17 +1307,17 @@ int nwchemc_abi_version(void);
  * setup entry points, which report failure as a bare -1. Returns an empty
  * string when the last such call succeeded.
  */
-const char *nwchemc_last_error(void);
+NWCHEMC_API const char *nwchemc_last_error(void);
 
 /**
  * @brief Return 1 when the embedded NWChem runtime is available.
  */
-int nwchemc_available(void);
+NWCHEMC_API int nwchemc_available(void);
 
 /**
  * @brief Finalize an owned embedded NWChem runtime.
  */
-void nwchemc_finalize(void);
+NWCHEMC_API void nwchemc_finalize(void);
 
 #ifdef __cplusplus
 }

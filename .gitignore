@@ -401,3 +401,5 @@ nwchemc.trials
 nwchemc.tdens
 nwchemc.civecs_singlet
 nwchemc.civecs_triplet
+
+!src/libnwchemc.map

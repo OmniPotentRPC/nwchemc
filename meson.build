@@ -104,6 +104,7 @@ if need_capnp_c
     'nwchemc_apply_f',
     [potentials_capnp_f, 'src/nwchemc_embed_apply_params.f90'],
     dependencies: capnp_fortran_dep,
+    gnu_symbol_visibility: 'hidden',
     install: false,
   )
   nwchemc_apply_f_dep = declare_dependency(
@@ -117,6 +118,7 @@ nwchemc_features = static_library(
   'src/nwchemc_features.c',
   include_directories: inc,
   c_args: common_c_args,
+  gnu_symbol_visibility: 'hidden',
   install: false,
 )
 
@@ -130,6 +132,7 @@ nwchemc_stub = static_library(
   'src/nwchemc_stub.c',
   include_directories: inc,
   c_args: common_c_args,
+  gnu_symbol_visibility: 'hidden',
   install: false,
 )
 
@@ -235,6 +238,7 @@ if has_nwchem
     ],
     include_directories: inc,
     fortran_args: nwchem_legacy_args,
+    gnu_symbol_visibility: 'hidden',
     install: false,
   )
   nwchem_link_args = [
@@ -275,6 +279,13 @@ if has_nwchem
       error('NWChem archives and link dependencies cannot form libnwchemc.so for ' + nwchem_target)
     endif
   endif
+  nwchemc_version_script = meson.current_source_dir() / 'src/libnwchemc.map'
+  nwchemc_shared_link_args = nwchem_link_args + ['-Wl,--allow-multiple-definition']
+  nwchemc_shared_link_depends = []
+  if builds_shared_nwchemc and host_machine.system() == 'linux' and cc.get_argument_syntax() == 'gcc'
+    nwchemc_shared_link_args += ['-Wl,--version-script=' + nwchemc_version_script]
+    nwchemc_shared_link_depends += files('src/libnwchemc.map')
+  endif
   # Whole-archive legacy so embed ga_create_JKblocked overrides NWChem moints.
   nwchemc = library(
     'nwchemc',
@@ -282,10 +293,12 @@ if has_nwchem
     nwchemc_capabilities_sources,
     include_directories: [inc] + nwchemc_params_includes,
     dependencies: nwchemc_params_deps + [nwchemc_apply_f_dep],
-    c_args: nwchem_c_args,
+    c_args: nwchem_c_args + (builds_shared_nwchemc ? ['-DNWCHEMC_BUILDING_SHARED=1'] : []),
     fortran_args: nwchem_f90_args,
+    gnu_symbol_visibility: 'hidden',
     link_whole: nwchemc_legacy,
-    link_args: nwchem_link_args + ['-Wl,--allow-multiple-definition'],
+    link_args: nwchemc_shared_link_args,
+    link_depends: nwchemc_shared_link_depends,
     soversion: meson.project_version().split('.')[0],
     install: true,
   )
@@ -332,6 +345,31 @@ if get_option('with_tests')
     args: [meson.current_source_dir() / 'tests/test_readme_abi_surface.py'],
     suite: ['inventory', 'docs'],
   )
+  if host_machine.system() == 'linux' and cc.get_argument_syntax() == 'gcc'
+    nwchemc_abi_probe = shared_library(
+      'nwchemc_abi_probe',
+      ['src/nwchemc_stub.c'] + nwchemc_params_sources + nwchemc_capabilities_sources,
+      include_directories: [inc] + nwchemc_params_includes,
+      dependencies: nwchemc_params_deps,
+      c_args: common_c_args + ['-DNWCHEMC_BUILDING_SHARED=1'],
+      gnu_symbol_visibility: 'hidden',
+      link_args: [
+        '-Wl,--version-script=' + (meson.current_source_dir() / 'src/libnwchemc.map'),
+      ],
+      link_depends: files('src/libnwchemc.map'),
+      install: false,
+    )
+    test(
+      'abi-symbol-visibility',
+      python,
+      args: [
+        meson.current_source_dir() / 'tests/test_abi_symbol_visibility.py',
+        nwchemc_abi_probe.full_path(),
+      ],
+      depends: nwchemc_abi_probe,
+      suite: ['abi', 'packaging'],
+    )
+  endif
   test(
     'meson-install-contract',
     python,
