@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(nwchemc VERSION 1.3.3 LANGUAGES C Fortran)
+project(nwchemc VERSION 1.3.4 LANGUAGES C Fortran)
 
 include(CTest)
 include(GNUInstallDirs)

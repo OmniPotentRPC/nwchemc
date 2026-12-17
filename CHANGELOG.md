@@ -5,6 +5,19 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- towncrier release notes start -->
 
+## [1.3.4](https://github.com/OmniPotentRPC/nwchemc/tree/v1.3.4) - 2026-12-17
+
+### Build System
+
+- Switched the Cap'n Proto schema wrap from `potentials-schema` to `rgconf` v0.4.0.
+- Enforced hidden symbol visibility and an ELF version script on the shared ABI library.
+
+## [1.3.3](https://github.com/OmniPotentRPC/nwchemc/tree/v1.3.3) - 2026-12-09
+
+### Build System
+
+- Isolated CMake `capnp-fortran` fetch from Meson subprojects.
+
 ## [1.3.2](https://github.com/OmniPotentRPC/nwchemc/tree/v1.3.2) - 2026-12-08
 
 ### CI
