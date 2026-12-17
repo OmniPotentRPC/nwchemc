@@ -8,14 +8,14 @@ include(CMakePackageConfigHelpers)
 
 add_compile_definitions(NWCHEMC_VERSION_STRING="${PROJECT_VERSION}")
 
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/potentials-schema.wrap"
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/rgconf-schema.wrap"
      NWCHEMC_SCHEMA_WRAP_TEXT)
-string(REGEX MATCH "directory = potentials-schema-([0-9.]*[0-9])"
+string(REGEX MATCH "directory = rgconf-([0-9a-f]+)"
        NWCHEMC_SCHEMA_WRAP_MATCH "${NWCHEMC_SCHEMA_WRAP_TEXT}")
 if(NOT CMAKE_MATCH_1)
-  message(FATAL_ERROR "cannot read schema version from potentials-schema.wrap")
+  message(FATAL_ERROR "cannot read schema version from rgconf-schema.wrap")
 endif()
-add_compile_definitions(NWCHEMC_SCHEMA_VERSION="${CMAKE_MATCH_1}")
+add_compile_definitions(NWCHEMC_SCHEMA_VERSION="rgconf@${CMAKE_MATCH_1}")
 
 option(NWCHEMC_BUILD_TESTS "Build nwchemc tests" ON)
 option(NWCHEMC_WITH_NWCHEM "Build the real NWChem embed library" OFF)
@@ -107,10 +107,22 @@ if(NWCHEMC_NEEDS_CAPNP_C)
   set(NWCHEMC_POTENTIALS_CAPNP_H
     "${NWCHEMC_SCHEMA_BUILD_DIR}/Potentials.capnp.h"
   )
+  set(NWCHEMC_COMMON_CAPNP_C
+    "${NWCHEMC_SCHEMA_BUILD_DIR}/common.capnp.c"
+  )
+  set(NWCHEMC_COMMON_CAPNP_H
+    "${NWCHEMC_SCHEMA_BUILD_DIR}/common.capnp.h"
+  )
+  set(NWCHEMC_SCHEMA_CAPNP_C
+    "${NWCHEMC_POTENTIALS_CAPNP_C}"
+    "${NWCHEMC_COMMON_CAPNP_C}"
+  )
   add_custom_command(
     OUTPUT
       "${NWCHEMC_POTENTIALS_CAPNP_C}"
       "${NWCHEMC_POTENTIALS_CAPNP_H}"
+      "${NWCHEMC_COMMON_CAPNP_C}"
+      "${NWCHEMC_COMMON_CAPNP_H}"
     COMMAND
       "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/capnpc_c_compile.py"
@@ -119,14 +131,16 @@ if(NWCHEMC_NEEDS_CAPNP_C)
       "${CMAKE_CURRENT_SOURCE_DIR}/schema"
       "${NWCHEMC_SCHEMA_BUILD_DIR}"
       "${CMAKE_CURRENT_SOURCE_DIR}/schema/Potentials.capnp"
+      "${CMAKE_CURRENT_SOURCE_DIR}/schema/common.capnp"
     DEPENDS
       capnpc-c
       "${CMAKE_CURRENT_SOURCE_DIR}/schema/Potentials.capnp"
+      "${CMAKE_CURRENT_SOURCE_DIR}/schema/common.capnp"
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/capnpc_c_compile.py"
     VERBATIM
   )
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-    set_source_files_properties("${NWCHEMC_POTENTIALS_CAPNP_C}" PROPERTIES
+    set_source_files_properties(${NWCHEMC_SCHEMA_CAPNP_C} PROPERTIES
       COMPILE_OPTIONS -Wno-missing-field-initializers
     )
   endif()
@@ -191,8 +205,13 @@ if(NWCHEMC_NEEDS_CAPNP_C)
   set(NWCHEMC_POTENTIALS_CAPNP_F
     "${CMAKE_CURRENT_BINARY_DIR}/potentials_capnp.f90"
   )
+  set(NWCHEMC_COMMON_CAPNP_F
+    "${CMAKE_CURRENT_BINARY_DIR}/common_capnp.f90"
+  )
   add_custom_command(
-    OUTPUT "${NWCHEMC_POTENTIALS_CAPNP_F}"
+    OUTPUT
+      "${NWCHEMC_POTENTIALS_CAPNP_F}"
+      "${NWCHEMC_COMMON_CAPNP_F}"
     COMMAND
       "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/capnpc_fortran_compile.py"
@@ -201,15 +220,19 @@ if(NWCHEMC_NEEDS_CAPNP_C)
       "${CMAKE_CURRENT_SOURCE_DIR}/schema"
       "${CMAKE_CURRENT_BINARY_DIR}"
       "${CMAKE_CURRENT_SOURCE_DIR}/schema/Potentials.capnp"
+      "${CMAKE_CURRENT_SOURCE_DIR}/schema/common.capnp"
       "${NWCHEMC_POTENTIALS_CAPNP_F}"
+      "${NWCHEMC_COMMON_CAPNP_F}"
     DEPENDS
       capnpc-fortran
       "${CMAKE_CURRENT_SOURCE_DIR}/schema/Potentials.capnp"
+      "${CMAKE_CURRENT_SOURCE_DIR}/schema/common.capnp"
       "${CMAKE_CURRENT_SOURCE_DIR}/tools/capnpc_fortran_compile.py"
     VERBATIM
   )
   add_library(nwchemc_apply_f STATIC
     "${NWCHEMC_POTENTIALS_CAPNP_F}"
+    "${NWCHEMC_COMMON_CAPNP_F}"
     src/nwchemc_embed_apply_params.f90
   )
   target_link_libraries(nwchemc_apply_f PUBLIC capnp_f)
@@ -223,7 +246,7 @@ if(NWCHEMC_NEEDS_CAPNP_C)
   add_library(nwchemc_params STATIC
     src/nwchemc_params.c
     src/nwchemc_capabilities.c
-    "${NWCHEMC_POTENTIALS_CAPNP_C}"
+    ${NWCHEMC_SCHEMA_CAPNP_C}
   )
   set_target_properties(nwchemc_params PROPERTIES
     POSITION_INDEPENDENT_CODE ON
@@ -1390,7 +1413,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
     )
 
     add_executable(nwchem-rgpot-smoke tests/test_nwchem_rgpot_smoke.c)
-    target_sources(nwchem-rgpot-smoke PRIVATE "${NWCHEMC_POTENTIALS_CAPNP_C}")
+    target_sources(nwchem-rgpot-smoke PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
     target_include_directories(nwchem-rgpot-smoke PRIVATE
       ${NWCHEMC_INCLUDE_DIRS}
       "${CMAKE_CURRENT_SOURCE_DIR}/schema"
@@ -1536,7 +1559,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       tests/test_nwchem_pspw_pseudopotential_forces.c
     )
     target_sources(nwchem-pspw-pseudopotential-forces
-      PRIVATE "${NWCHEMC_POTENTIALS_CAPNP_C}"
+      PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C}
     )
     target_include_directories(nwchem-pspw-pseudopotential-forces PRIVATE
       ${NWCHEMC_INCLUDE_DIRS}
@@ -1594,7 +1617,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
     )
 
     add_executable(nwchem-session-result tests/test_nwchem_session_result.c)
-    target_sources(nwchem-session-result PRIVATE "${NWCHEMC_POTENTIALS_CAPNP_C}")
+    target_sources(nwchem-session-result PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
     target_include_directories(nwchem-session-result PRIVATE
       ${NWCHEMC_INCLUDE_DIRS}
       "${CMAKE_CURRENT_SOURCE_DIR}/schema"

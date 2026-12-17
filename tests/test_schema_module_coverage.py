@@ -112,6 +112,9 @@ EXPECTED_POTENTIAL_METHODS = {
     "calculateFrequencies": 9,
     "calculatePolarizability": 10,
     "calculateGradient": 11,
+    "getCapabilities": 12,
+    "neighbours": 13,
+    "calculateHvp": 14,
 }
 
 EXPECTED_POTENTIAL_RESULT_FIELDS = {
@@ -143,6 +146,14 @@ EXPECTED_POTENTIAL_RESULT_FIELDS = {
     "mdTrajectoryRow": 25,
     "mdTrajectoryValid": 26,
     "embedMdPropsSkipped": 27,
+    "neighborList": 28,
+    "hessianVector": 29,
+    "perAtomEnergies": 30,
+    "perAtomUncertainties": 31,
+    "forceEvalCount": 32,
+    "energyUncertainty": 33,
+    "energySamples": 34,
+    "forcesValid": 35,
 }
 
 

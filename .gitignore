@@ -105,6 +105,7 @@ Build/
 build-*/
 .build-tmp/
 subprojects/.wraplock
+subprojects/rgconf-*/
 
 # CMake generated files
 CMakeFiles/

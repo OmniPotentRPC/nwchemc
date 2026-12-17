@@ -6,3 +6,5 @@ option('nwchem_test_mpi_ranks', type: 'integer', min: 1, value: 1,
        description: 'MPI ranks used to launch real NWChem embed tests')
 option('with_debug_backtrace', type: 'boolean', value: true,
        description: 'Link execinfo backtrace helpers into driver/test tools')
+option('schema_sync', type: 'feature', value: 'auto',
+       description: 'Compare vendored schema against the pinned rgconf commit')

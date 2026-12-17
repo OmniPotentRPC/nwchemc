@@ -15,14 +15,15 @@
     "absent": "Not present (unused for interned inventory rows)"
   },
   "inventory": "schema/inventory/nwchem_features.json",
-  "row_count": 1132,
+  "row_count": 1432,
   "counts_by_tier": {
     "tested": 613,
-    "text": 482,
-    "schema": 37
+    "text": 650,
+    "schema": 168,
+    "embed": 1
   },
-  "done_count": 613,
-  "not_done_count": 519,
+  "done_count": 614,
+  "not_done_count": 818,
   "features": [
     {
       "feature_id": "module.custom",
@@ -1241,6 +1242,54 @@
       "done": false
     },
     {
+      "feature_id": "field.ForceInput.neighbors",
+      "class": "schema_field",
+      "schema_path": "ForceInput.neighbors",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ForceInput.hasOrbitalKey",
+      "class": "schema_field",
+      "schema_path": "ForceInput.hasOrbitalKey",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ForceInput.orbitalKey",
+      "class": "schema_field",
+      "schema_path": "ForceInput.orbitalKey",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ForceInput.hessianDisplacement",
+      "class": "schema_field",
+      "schema_path": "ForceInput.hessianDisplacement",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ForceInput.wantStress",
+      "class": "schema_field",
+      "schema_path": "ForceInput.wantStress",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ForceInput.wantHessianVector",
+      "class": "schema_field",
+      "schema_path": "ForceInput.wantHessianVector",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
       "feature_id": "field.PotentialResult.energy",
       "class": "schema_field",
       "schema_path": "PotentialResult.energy",
@@ -1465,6 +1514,70 @@
       "done": false
     },
     {
+      "feature_id": "field.PotentialResult.neighborList",
+      "class": "schema_field",
+      "schema_path": "PotentialResult.neighborList",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialResult.hessianVector",
+      "class": "schema_field",
+      "schema_path": "PotentialResult.hessianVector",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialResult.perAtomEnergies",
+      "class": "schema_field",
+      "schema_path": "PotentialResult.perAtomEnergies",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialResult.perAtomUncertainties",
+      "class": "schema_field",
+      "schema_path": "PotentialResult.perAtomUncertainties",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialResult.forceEvalCount",
+      "class": "schema_field",
+      "schema_path": "PotentialResult.forceEvalCount",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialResult.energyUncertainty",
+      "class": "schema_field",
+      "schema_path": "PotentialResult.energyUncertainty",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialResult.energySamples",
+      "class": "schema_field",
+      "schema_path": "PotentialResult.energySamples",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialResult.forcesValid",
+      "class": "schema_field",
+      "schema_path": "PotentialResult.forcesValid",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
       "feature_id": "field.Capabilities.backendName",
       "class": "schema_field",
       "schema_path": "Capabilities.backendName",
@@ -1605,6 +1718,38 @@
       "class": "schema_field",
       "schema_path": "Capabilities.bridgeFeatures",
       "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.Capabilities.buildVersion",
+      "class": "schema_field",
+      "schema_path": "Capabilities.buildVersion",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.Capabilities.buildRevision",
+      "class": "schema_field",
+      "schema_path": "Capabilities.buildRevision",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.Capabilities.energyStochastic",
+      "class": "schema_field",
+      "schema_path": "Capabilities.energyStochastic",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.Capabilities.periodic",
+      "class": "schema_field",
+      "schema_path": "Capabilities.periodic",
+      "support_tier": "text",
       "embed_applicable": false,
       "done": false
     },
@@ -6161,6 +6306,182 @@
       "done": false
     },
     {
+      "feature_id": "field.CP2KParams.inputTemplate",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.inputTemplate",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.functional",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.functional",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.basisSet",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.basisSet",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.pseudopotential",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.pseudopotential",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.basisSetFile",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.basisSetFile",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.potentialFile",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.potentialFile",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.cutoffRy",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.cutoffRy",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.relCutoffRy",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.relCutoffRy",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.charge",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.multiplicity",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.multiplicity",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.uks",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.uks",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.periodic",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.periodic",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.epsScf",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.epsScf",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.maxScf",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.maxScf",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.outerMaxScf",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.outerMaxScf",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.ot",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.ot",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.dataDir",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.dataDir",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.workDir",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.workDir",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.keepWorkDir",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.keepWorkDir",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.enginePath",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.enginePath",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.extraDftSections",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.extraDftSections",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CP2KParams.extraForceEvalSections",
+      "class": "schema_field",
+      "schema_path": "CP2KParams.extraForceEvalSections",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
       "feature_id": "field.CommonMethodSpec.xcFunctionals",
       "class": "schema_field",
       "schema_path": "CommonMethodSpec.xcFunctionals",
@@ -6253,6 +6574,14 @@
       "class": "schema_field",
       "schema_path": "CommonMethodSpec.vanDerWaalsS6",
       "support_tier": "tested",
+      "embed_applicable": true,
+      "done": true
+    },
+    {
+      "feature_id": "field.CommonMethodSpec.hasCharge",
+      "class": "schema_field",
+      "schema_path": "CommonMethodSpec.hasCharge",
+      "support_tier": "embed",
       "embed_applicable": true,
       "done": true
     },
@@ -6369,6 +6698,102 @@
       "done": false
     },
     {
+      "feature_id": "field.MetatomicParams.intraopThreads",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.intraopThreads",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.interopThreads",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.interopThreads",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.nSymmetryRotations",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.nSymmetryRotations",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.randomRotation",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.randomRotation",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.so3ProbeScatter",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.so3ProbeScatter",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.torchDeterminism",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.torchDeterminism",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.lengthUnit",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.lengthUnit",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.enginePath",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.enginePath",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.taskName",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.taskName",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.charge",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.spin",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.spin",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MetatomicParams.attachSystemExtras",
+      "class": "schema_field",
+      "schema_path": "MetatomicParams.attachSystemExtras",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
       "feature_id": "field.Output.name",
       "class": "schema_field",
       "schema_path": "Output.name",
@@ -6444,6 +6869,174 @@
       "feature_id": "field.UmaParams.maxNeighbors",
       "class": "schema_field",
       "schema_path": "UmaParams.maxNeighbors",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.UmaParams.intraopThreads",
+      "class": "schema_field",
+      "schema_path": "UmaParams.intraopThreads",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.UmaParams.interopThreads",
+      "class": "schema_field",
+      "schema_path": "UmaParams.interopThreads",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.UmaParams.deterministicAlgorithms",
+      "class": "schema_field",
+      "schema_path": "UmaParams.deterministicAlgorithms",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.UmaParams.cacheDir",
+      "class": "schema_field",
+      "schema_path": "UmaParams.cacheDir",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.UmaParams.checkpointSha256",
+      "class": "schema_field",
+      "schema_path": "UmaParams.checkpointSha256",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialSpec.nwchem",
+      "class": "schema_field",
+      "schema_path": "PotentialSpec.nwchem",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialSpec.cpmd",
+      "class": "schema_field",
+      "schema_path": "PotentialSpec.cpmd",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialSpec.metatomic",
+      "class": "schema_field",
+      "schema_path": "PotentialSpec.metatomic",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialSpec.uma",
+      "class": "schema_field",
+      "schema_path": "PotentialSpec.uma",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialSpec.lammps",
+      "class": "schema_field",
+      "schema_path": "PotentialSpec.lammps",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialSpec.builtin",
+      "class": "schema_field",
+      "schema_path": "PotentialSpec.builtin",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialSpec.cp2k",
+      "class": "schema_field",
+      "schema_path": "PotentialSpec.cp2k",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialSpec.orca",
+      "class": "schema_field",
+      "schema_path": "PotentialSpec.orca",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.BuiltinParams.name",
+      "class": "schema_field",
+      "schema_path": "BuiltinParams.name",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.BuiltinParams.library",
+      "class": "schema_field",
+      "schema_path": "BuiltinParams.library",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.BuiltinParams.config",
+      "class": "schema_field",
+      "schema_path": "BuiltinParams.config",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.GprParams.oracle",
+      "class": "schema_field",
+      "schema_path": "GprParams.oracle",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.GprParams.sigmaLoFactor",
+      "class": "schema_field",
+      "schema_path": "GprParams.sigmaLoFactor",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.GprParams.sigmaHiFactor",
+      "class": "schema_field",
+      "schema_path": "GprParams.sigmaHiFactor",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.GprParams.certifyBelowForce",
+      "class": "schema_field",
+      "schema_path": "GprParams.certifyBelowForce",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.GprParams.refitTrainingRevisions",
+      "class": "schema_field",
+      "schema_path": "GprParams.refitTrainingRevisions",
       "support_tier": "schema",
       "embed_applicable": false,
       "done": false
@@ -6525,6 +7118,38 @@
       "class": "schema_field",
       "schema_path": "LammpsParams.suffix",
       "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpsParams.mdConfig",
+      "class": "schema_field",
+      "schema_path": "LammpsParams.mdConfig",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpsParams.boundaryConstraint",
+      "class": "schema_field",
+      "schema_path": "LammpsParams.boundaryConstraint",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpsParams.openmpThreads",
+      "class": "schema_field",
+      "schema_path": "LammpsParams.openmpThreads",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpsParams.enableLogging",
+      "class": "schema_field",
+      "schema_path": "LammpsParams.enableLogging",
+      "support_tier": "schema",
       "embed_applicable": false,
       "done": false
     },
@@ -7969,6 +8594,822 @@
       "done": false
     },
     {
+      "feature_id": "field.LennardJonesParams.u0",
+      "class": "schema_field",
+      "schema_path": "LennardJonesParams.u0",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LennardJonesParams.psi",
+      "class": "schema_field",
+      "schema_path": "LennardJonesParams.psi",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LennardJonesParams.cutoff",
+      "class": "schema_field",
+      "schema_path": "LennardJonesParams.cutoff",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LennardJonesParams.switchWidth",
+      "class": "schema_field",
+      "schema_path": "LennardJonesParams.switchWidth",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MorseParams.de",
+      "class": "schema_field",
+      "schema_path": "MorseParams.de",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MorseParams.a",
+      "class": "schema_field",
+      "schema_path": "MorseParams.a",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MorseParams.re",
+      "class": "schema_field",
+      "schema_path": "MorseParams.re",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MorseParams.cutoff",
+      "class": "schema_field",
+      "schema_path": "MorseParams.cutoff",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MorseParams.switchWidth",
+      "class": "schema_field",
+      "schema_path": "MorseParams.switchWidth",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ZBLParams.cutInner",
+      "class": "schema_field",
+      "schema_path": "ZBLParams.cutInner",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ZBLParams.cutGlobal",
+      "class": "schema_field",
+      "schema_path": "ZBLParams.cutGlobal",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.XTBParams.method",
+      "class": "schema_field",
+      "schema_path": "XTBParams.method",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.XTBParams.accuracy",
+      "class": "schema_field",
+      "schema_path": "XTBParams.accuracy",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.XTBParams.electronicTemperature",
+      "class": "schema_field",
+      "schema_path": "XTBParams.electronicTemperature",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.XTBParams.maxIterations",
+      "class": "schema_field",
+      "schema_path": "XTBParams.maxIterations",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.XTBParams.charge",
+      "class": "schema_field",
+      "schema_path": "XTBParams.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.XTBParams.uhf",
+      "class": "schema_field",
+      "schema_path": "XTBParams.uhf",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.EamTableParams.tablePath",
+      "class": "schema_field",
+      "schema_path": "EamTableParams.tablePath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.EamTableParams.tableFormat",
+      "class": "schema_field",
+      "schema_path": "EamTableParams.tableFormat",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.TBLiteParams.method",
+      "class": "schema_field",
+      "schema_path": "TBLiteParams.method",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.TBLiteParams.accuracy",
+      "class": "schema_field",
+      "schema_path": "TBLiteParams.accuracy",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.TBLiteParams.electronicTemperature",
+      "class": "schema_field",
+      "schema_path": "TBLiteParams.electronicTemperature",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.TBLiteParams.maxIterations",
+      "class": "schema_field",
+      "schema_path": "TBLiteParams.maxIterations",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.TBLiteParams.charge",
+      "class": "schema_field",
+      "schema_path": "TBLiteParams.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.TBLiteParams.uhf",
+      "class": "schema_field",
+      "schema_path": "TBLiteParams.uhf",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D3Params.functional",
+      "class": "schema_field",
+      "schema_path": "D3Params.functional",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D3Params.damping",
+      "class": "schema_field",
+      "schema_path": "D3Params.damping",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D3Params.atm",
+      "class": "schema_field",
+      "schema_path": "D3Params.atm",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D4Params.functional",
+      "class": "schema_field",
+      "schema_path": "D4Params.functional",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D4Params.charge",
+      "class": "schema_field",
+      "schema_path": "D4Params.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D4Params.atm",
+      "class": "schema_field",
+      "schema_path": "D4Params.atm",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D4Params.periodic",
+      "class": "schema_field",
+      "schema_path": "D4Params.periodic",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2Params.s6",
+      "class": "schema_field",
+      "schema_path": "D2Params.s6",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2Params.d",
+      "class": "schema_field",
+      "schema_path": "D2Params.d",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2Params.sr",
+      "class": "schema_field",
+      "schema_path": "D2Params.sr",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2Params.cutoff",
+      "class": "schema_field",
+      "schema_path": "D2Params.cutoff",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2Params.functional",
+      "class": "schema_field",
+      "schema_path": "D2Params.functional",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2CpmdParams.s6",
+      "class": "schema_field",
+      "schema_path": "D2CpmdParams.s6",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2CpmdParams.alpha",
+      "class": "schema_field",
+      "schema_path": "D2CpmdParams.alpha",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2CpmdParams.vdweps",
+      "class": "schema_field",
+      "schema_path": "D2CpmdParams.vdweps",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2CpmdParams.functional",
+      "class": "schema_field",
+      "schema_path": "D2CpmdParams.functional",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.D2CpmdParams.symmetry",
+      "class": "schema_field",
+      "schema_path": "D2CpmdParams.symmetry",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MullerBrownParams.amplitude",
+      "class": "schema_field",
+      "schema_path": "MullerBrownParams.amplitude",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MullerBrownParams.a",
+      "class": "schema_field",
+      "schema_path": "MullerBrownParams.a",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MullerBrownParams.b",
+      "class": "schema_field",
+      "schema_path": "MullerBrownParams.b",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MullerBrownParams.c",
+      "class": "schema_field",
+      "schema_path": "MullerBrownParams.c",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MullerBrownParams.x0",
+      "class": "schema_field",
+      "schema_path": "MullerBrownParams.x0",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MullerBrownParams.y0",
+      "class": "schema_field",
+      "schema_path": "MullerBrownParams.y0",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CompositeParams.terms",
+      "class": "schema_field",
+      "schema_path": "CompositeParams.terms",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CompositeTerm.name",
+      "class": "schema_field",
+      "schema_path": "CompositeTerm.name",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CompositeTerm.enabled",
+      "class": "schema_field",
+      "schema_path": "CompositeTerm.enabled",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CompositeTerm.weight",
+      "class": "schema_field",
+      "schema_path": "CompositeTerm.weight",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CompositeTerm.pot",
+      "class": "schema_field",
+      "schema_path": "CompositeTerm.pot",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.executable",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.executable",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.method",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.method",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.basis",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.basis",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.keywords",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.keywords",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.charge",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.multiplicity",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.multiplicity",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.nprocs",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.nprocs",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.maxcoreMb",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.maxcoreMb",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.restart",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.restart",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.scratchDir",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.scratchDir",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.keepFiles",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.keepFiles",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ORCAParams.timeoutS",
+      "class": "schema_field",
+      "schema_path": "ORCAParams.timeoutS",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.command",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.command",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.systemTemplatePath",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.systemTemplatePath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.method",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.method",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.walkers",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.walkers",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.timeStep",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.timeStep",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.targetEnergyUncertainty",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.targetEnergyUncertainty",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.maxBlocks",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.maxBlocks",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.equilibrationBlocks",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.equilibrationBlocks",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.energyUnit",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.energyUnit",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.workDir",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.workDir",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.orbitalFileTemplate",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.orbitalFileTemplate",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.sectionTemplatePath",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.sectionTemplatePath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.blocksPerSection",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.blocksPerSection",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.QmcpackParams.stepsPerBlock",
+      "class": "schema_field",
+      "schema_path": "QmcpackParams.stepsPerBlock",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.charge",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.spin",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.spin",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.model",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.model",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.tolerance",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.tolerance",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.maxTime",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.maxTime",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.enginePath",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.enginePath",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.epsilon",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.epsilon",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.solver",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.solver",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.extraKeywords",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.extraKeywords",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MOPACParams.cell",
+      "class": "schema_field",
+      "schema_path": "MOPACParams.cell",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.SkalaParams.xc",
+      "class": "schema_field",
+      "schema_path": "SkalaParams.xc",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.SkalaParams.basis",
+      "class": "schema_field",
+      "schema_path": "SkalaParams.basis",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.SkalaParams.charge",
+      "class": "schema_field",
+      "schema_path": "SkalaParams.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.SkalaParams.multiplicity",
+      "class": "schema_field",
+      "schema_path": "SkalaParams.multiplicity",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.SkalaParams.enginePath",
+      "class": "schema_field",
+      "schema_path": "SkalaParams.enginePath",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.SkalaParams.nwchemRoot",
+      "class": "schema_field",
+      "schema_path": "SkalaParams.nwchemRoot",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ExprTerm.name",
+      "class": "schema_field",
+      "schema_path": "ExprTerm.name",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ExprTerm.pot",
+      "class": "schema_field",
+      "schema_path": "ExprTerm.pot",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ExprParams.expression",
+      "class": "schema_field",
+      "schema_path": "ExprParams.expression",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ExprParams.terms",
+      "class": "schema_field",
+      "schema_path": "ExprParams.terms",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotSpec.expr",
+      "class": "schema_field",
+      "schema_path": "PotSpec.expr",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotSpec.none",
+      "class": "schema_field",
+      "schema_path": "PotSpec.none",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotSpec.potential",
+      "class": "schema_field",
+      "schema_path": "PotSpec.potential",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
       "feature_id": "field.PotentialConfig.none",
       "class": "schema_field",
       "schema_path": "PotentialConfig.none",
@@ -8009,10 +9450,946 @@
       "done": false
     },
     {
+      "feature_id": "field.PotentialConfig.xtb",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.xtb",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.tblite",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.tblite",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.uma",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.uma",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.lj",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.lj",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.morse",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.morse",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.zbl",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.zbl",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.d3",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.d3",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.d4",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.d4",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.mopac",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.mopac",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.skala",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.skala",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.expr",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.expr",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.cp2k",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.cp2k",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.composite",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.composite",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.d2",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.d2",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.d2cpmd",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.d2cpmd",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.mullerBrown",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.mullerBrown",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.gpr",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.gpr",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.potlib",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.potlib",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.external",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.external",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.plugin",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.plugin",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.orca",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.orca",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.qmcpack",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.qmcpack",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.eamTable",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.eamTable",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
       "feature_id": "field.PotentialConfig.common",
       "class": "schema_field",
       "schema_path": "PotentialConfig.common",
       "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.commonPatch",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.commonPatch",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.neighborList",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.neighborList",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.rpcEndpoint",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.rpcEndpoint",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.logPotentialCalls",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.logPotentialCalls",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.emtRasmussenParameters",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.emtRasmussenParameters",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialConfig.ranksPerImage",
+      "class": "schema_field",
+      "schema_path": "PotentialConfig.ranksPerImage",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.cutoff",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.cutoff",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.skin",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.skin",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.format",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.format",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.cut",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.cut",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.periodic",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.periodic",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.shifts",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.shifts",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.vectors",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.vectors",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.distances",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.distances",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.mode",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.mode",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.cursor",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.cursor",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.limit",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.limit",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.systems",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.systems",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.shell",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.shell",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.binEdge",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.binEdge",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.origin",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.origin",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborRequest.excludeSelfImages",
+      "class": "schema_field",
+      "schema_path": "NeighborRequest.excludeSelfImages",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborSystem.count",
+      "class": "schema_field",
+      "schema_path": "NeighborSystem.count",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborSystem.box",
+      "class": "schema_field",
+      "schema_path": "NeighborSystem.box",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.first",
+      "class": "schema_field",
+      "schema_path": "NeighborList.first",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.second",
+      "class": "schema_field",
+      "schema_path": "NeighborList.second",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.shift",
+      "class": "schema_field",
+      "schema_path": "NeighborList.shift",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.vector",
+      "class": "schema_field",
+      "schema_path": "NeighborList.vector",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.distance",
+      "class": "schema_field",
+      "schema_path": "NeighborList.distance",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.mask",
+      "class": "schema_field",
+      "schema_path": "NeighborList.mask",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.more",
+      "class": "schema_field",
+      "schema_path": "NeighborList.more",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.next",
+      "class": "schema_field",
+      "schema_path": "NeighborList.next",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.status",
+      "class": "schema_field",
+      "schema_path": "NeighborList.status",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.message",
+      "class": "schema_field",
+      "schema_path": "NeighborList.message",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.NeighborList.system",
+      "class": "schema_field",
+      "schema_path": "NeighborList.system",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MopacCellParams.nlattice",
+      "class": "schema_field",
+      "schema_path": "MopacCellParams.nlattice",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MopacCellParams.nlatticeMove",
+      "class": "schema_field",
+      "schema_path": "MopacCellParams.nlatticeMove",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MopacCellParams.pressureGpa",
+      "class": "schema_field",
+      "schema_path": "MopacCellParams.pressureGpa",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.MopacCellParams.latticeAngstrom",
+      "class": "schema_field",
+      "schema_path": "MopacCellParams.latticeAngstrom",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.OptLammpcPlaneCoordinates.unset",
+      "class": "schema_field",
+      "schema_path": "OptLammpcPlaneCoordinates.unset",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.OptLammpcPlaneCoordinates.value",
+      "class": "schema_field",
+      "schema_path": "OptLammpcPlaneCoordinates.value",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdConfig.timeStepPs",
+      "class": "schema_field",
+      "schema_path": "LammpcMdConfig.timeStepPs",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdConfig.thermalEnergyEv",
+      "class": "schema_field",
+      "schema_path": "LammpcMdConfig.thermalEnergyEv",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdConfig.frictionPerPs",
+      "class": "schema_field",
+      "schema_path": "LammpcMdConfig.frictionPerPs",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdConfig.seed",
+      "class": "schema_field",
+      "schema_path": "LammpcMdConfig.seed",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdConfig.coordinates",
+      "class": "schema_field",
+      "schema_path": "LammpcMdConfig.coordinates",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdPatch.timeStepPs",
+      "class": "schema_field",
+      "schema_path": "LammpcMdPatch.timeStepPs",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdPatch.thermalEnergyEv",
+      "class": "schema_field",
+      "schema_path": "LammpcMdPatch.thermalEnergyEv",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdPatch.frictionPerPs",
+      "class": "schema_field",
+      "schema_path": "LammpcMdPatch.frictionPerPs",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdPatch.seed",
+      "class": "schema_field",
+      "schema_path": "LammpcMdPatch.seed",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcMdPatch.coordinates",
+      "class": "schema_field",
+      "schema_path": "LammpcMdPatch.coordinates",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcBoundaryConfig.enabled",
+      "class": "schema_field",
+      "schema_path": "LammpcBoundaryConfig.enabled",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcBoundaryConfig.planePoint",
+      "class": "schema_field",
+      "schema_path": "LammpcBoundaryConfig.planePoint",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcBoundaryConfig.planeNormal",
+      "class": "schema_field",
+      "schema_path": "LammpcBoundaryConfig.planeNormal",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.LammpcBoundaryConfig.reflectVelocities",
+      "class": "schema_field",
+      "schema_path": "LammpcBoundaryConfig.reflectVelocities",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotlibParams.surfaceId",
+      "class": "schema_field",
+      "schema_path": "PotlibParams.surfaceId",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotlibParams.parameterSetIndex",
+      "class": "schema_field",
+      "schema_path": "PotlibParams.parameterSetIndex",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ExternalPotParams.executablePath",
+      "class": "schema_field",
+      "schema_path": "ExternalPotParams.executablePath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ExternalPotParams.potentialsDirectory",
+      "class": "schema_field",
+      "schema_path": "ExternalPotParams.potentialsDirectory",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ExternalPotParams.mpiPollPeriodSeconds",
+      "class": "schema_field",
+      "schema_path": "ExternalPotParams.mpiPollPeriodSeconds",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.ExternalPotParams.mpiRank",
+      "class": "schema_field",
+      "schema_path": "ExternalPotParams.mpiRank",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PluginPotentialParams.pluginName",
+      "class": "schema_field",
+      "schema_path": "PluginPotentialParams.pluginName",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PluginPotentialParams.pluginVersion",
+      "class": "schema_field",
+      "schema_path": "PluginPotentialParams.pluginVersion",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PluginPotentialParams.libraryPath",
+      "class": "schema_field",
+      "schema_path": "PluginPotentialParams.libraryPath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PluginPotentialParams.schemaId",
+      "class": "schema_field",
+      "schema_path": "PluginPotentialParams.schemaId",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PluginPotentialParams.opaquePayload",
+      "class": "schema_field",
+      "schema_path": "PluginPotentialParams.opaquePayload",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PluginPotentialParams.paramsPath",
+      "class": "schema_field",
+      "schema_path": "PluginPotentialParams.paramsPath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.xcFunctionals",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.xcFunctionals",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.basisSet",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.basisSet",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.planewaveCutoffEv",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.planewaveCutoffEv",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.charge",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.charge",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.spinMultiplicity",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.spinMultiplicity",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.scfEnergyToleranceEv",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.scfEnergyToleranceEv",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.scfMaxIterations",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.scfMaxIterations",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.kMesh",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.kMesh",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.smearingKind",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.smearingKind",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.smearingWidthEv",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.smearingWidthEv",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.vanDerWaalsMethod",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.vanDerWaalsMethod",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.relativityMethod",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.relativityMethod",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.CommonMethodPatch.vanDerWaalsS6",
+      "class": "schema_field",
+      "schema_path": "CommonMethodPatch.vanDerWaalsS6",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.RpcEndpointConfig.host",
+      "class": "schema_field",
+      "schema_path": "RpcEndpointConfig.host",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.RpcEndpointConfig.port",
+      "class": "schema_field",
+      "schema_path": "RpcEndpointConfig.port",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.RpcEndpointConfig.unixSocketPath",
+      "class": "schema_field",
+      "schema_path": "RpcEndpointConfig.unixSocketPath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.RpcEndpointConfig.timeoutMilliseconds",
+      "class": "schema_field",
+      "schema_path": "RpcEndpointConfig.timeoutMilliseconds",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.RpcEndpointConfig.autoSpawnEngine",
+      "class": "schema_field",
+      "schema_path": "RpcEndpointConfig.autoSpawnEngine",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.RpcEndpointConfig.engineBinaryPath",
+      "class": "schema_field",
+      "schema_path": "RpcEndpointConfig.engineBinaryPath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.RpcEndpointConfig.engineLibraryPath",
+      "class": "schema_field",
+      "schema_path": "RpcEndpointConfig.engineLibraryPath",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.RpcEndpointConfig.engineRootDir",
+      "class": "schema_field",
+      "schema_path": "RpcEndpointConfig.engineRootDir",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialPatch.hasBackendOverride",
+      "class": "schema_field",
+      "schema_path": "PotentialPatch.hasBackendOverride",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialPatch.backendConfig",
+      "class": "schema_field",
+      "schema_path": "PotentialPatch.backendConfig",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialPatch.commonPatch",
+      "class": "schema_field",
+      "schema_path": "PotentialPatch.commonPatch",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialPatch.neighborList",
+      "class": "schema_field",
+      "schema_path": "PotentialPatch.neighborList",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialPatch.logPotentialCalls",
+      "class": "schema_field",
+      "schema_path": "PotentialPatch.logPotentialCalls",
+      "support_tier": "schema",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "field.PotentialPatch.emtRasmussenParameters",
+      "class": "schema_field",
+      "schema_path": "PotentialPatch.emtRasmussenParameters",
+      "support_tier": "schema",
       "embed_applicable": false,
       "done": false
     },
@@ -8108,6 +10485,30 @@
       "feature_id": "method.Potential.calculateGradient",
       "class": "schema_method",
       "schema_path": "Potential.calculateGradient",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "method.Potential.getCapabilities",
+      "class": "schema_method",
+      "schema_path": "Potential.getCapabilities",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "method.Potential.neighbours",
+      "class": "schema_method",
+      "schema_path": "Potential.neighbours",
+      "support_tier": "text",
+      "embed_applicable": false,
+      "done": false
+    },
+    {
+      "feature_id": "method.Potential.calculateHvp",
+      "class": "schema_method",
+      "schema_path": "Potential.calculateHvp",
       "support_tier": "text",
       "embed_applicable": false,
       "done": false
