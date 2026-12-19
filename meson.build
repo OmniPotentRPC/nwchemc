@@ -17,7 +17,7 @@ schema_wrap_version = run_command(
   python,
   [
     '-c',
-    'import re, sys; print("rgconf@" + re.search(r"directory = rgconf-([0-9a-f]+)", open(sys.argv[1]).read()).group(1))',
+    'import re, sys; text = open(sys.argv[1]).read(); directory = re.search(r"directory = rgconf-([0-9a-f]+)", text); revision = re.search(r"revision = ([0-9a-f]+)", text); sys.exit("rgconf-schema.wrap directory/revision mismatch") if not (directory and revision and directory.group(1) == revision.group(1)) else print("rgconf@" + directory.group(1))',
     meson.current_source_dir() / 'subprojects/rgconf-schema.wrap',
   ],
   check: true,

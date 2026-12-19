@@ -2,6 +2,18 @@ cmake_minimum_required(VERSION 3.24)
 
 project(nwchemc VERSION 1.3.4 LANGUAGES C Fortran)
 
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" NWCHEMC_VERSION_FILE)
+string(STRIP "${NWCHEMC_VERSION_FILE}" NWCHEMC_VERSION_FILE)
+if(NOT NWCHEMC_VERSION_FILE STREQUAL PROJECT_VERSION)
+  message(FATAL_ERROR
+    "version.txt (${NWCHEMC_VERSION_FILE}) != CMake PROJECT_VERSION (${PROJECT_VERSION})")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/version.txt"
+  "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/rgconf-schema.wrap"
+  "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/capnp-fortran.wrap"
+)
+
 include(CTest)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -15,7 +27,14 @@ string(REGEX MATCH "directory = rgconf-([0-9a-f]+)"
 if(NOT CMAKE_MATCH_1)
   message(FATAL_ERROR "cannot read schema version from rgconf-schema.wrap")
 endif()
-add_compile_definitions(NWCHEMC_SCHEMA_VERSION="rgconf@${CMAKE_MATCH_1}")
+set(NWCHEMC_SCHEMA_GIT_SHA "${CMAKE_MATCH_1}")
+string(REGEX MATCH "revision = ([0-9a-f]+)"
+       NWCHEMC_SCHEMA_REV_MATCH "${NWCHEMC_SCHEMA_WRAP_TEXT}")
+if(NOT CMAKE_MATCH_1 STREQUAL NWCHEMC_SCHEMA_GIT_SHA)
+  message(FATAL_ERROR
+    "rgconf-schema.wrap revision (${CMAKE_MATCH_1}) != directory (${NWCHEMC_SCHEMA_GIT_SHA})")
+endif()
+add_compile_definitions(NWCHEMC_SCHEMA_VERSION="rgconf@${NWCHEMC_SCHEMA_GIT_SHA}")
 
 option(NWCHEMC_BUILD_TESTS "Build nwchemc tests" ON)
 option(NWCHEMC_WITH_NWCHEM "Build the real NWChem embed library" OFF)
@@ -147,30 +166,61 @@ if(NWCHEMC_NEEDS_CAPNP_C)
 
   # Public capnp-fortran: Fortran decode of NWChemParams (SCF family first).
   set(CAPNP_FORTRAN_PIN "3497d88abb5daf92e649a0cd7066237169bf4758")
+  file(READ "${CMAKE_CURRENT_SOURCE_DIR}/subprojects/capnp-fortran.wrap"
+       _capnp_f_wrap_text)
+  string(REGEX MATCH "revision = ([0-9a-f]+)" _capnp_f_wrap_match
+         "${_capnp_f_wrap_text}")
+  if(NOT CMAKE_MATCH_1 STREQUAL CAPNP_FORTRAN_PIN)
+    message(FATAL_ERROR
+      "capnp-fortran.wrap revision (${CMAKE_MATCH_1}) != ${CAPNP_FORTRAN_PIN}")
+  endif()
   set(CAPNP_FORTRAN_ROOT
     "${CMAKE_CURRENT_BINARY_DIR}/_deps/capnp-fortran-0.1.0"
   )
-  if(NOT EXISTS "${CAPNP_FORTRAN_ROOT}/src/capnp.f90")
+  if(NOT EXISTS "${CAPNP_FORTRAN_ROOT}/.git")
     message(STATUS "Fetching capnp-fortran ${CAPNP_FORTRAN_PIN}")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/_deps")
     execute_process(
-      COMMAND
-        "${CMAKE_COMMAND}" -E make_directory
-        "${CMAKE_CURRENT_BINARY_DIR}/_deps"
-      COMMAND
-        git clone
+      COMMAND git clone --no-checkout
         "https://github.com/HaoZeke/capnp-fortran.git"
         "${CAPNP_FORTRAN_ROOT}"
       RESULT_VARIABLE _capnp_f_clone_rc
     )
     if(NOT _capnp_f_clone_rc EQUAL 0)
-      message(FATAL_ERROR "Failed to clone capnp-fortran into subprojects/")
+      message(FATAL_ERROR
+        "Failed to clone capnp-fortran into ${CAPNP_FORTRAN_ROOT}")
     endif()
+  endif()
+  execute_process(
+    COMMAND git -C "${CAPNP_FORTRAN_ROOT}" rev-parse HEAD
+    OUTPUT_VARIABLE _capnp_f_head
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _capnp_f_rev_rc
+  )
+  set(_capnp_f_need_checkout FALSE)
+  if(NOT _capnp_f_rev_rc EQUAL 0)
+    set(_capnp_f_need_checkout TRUE)
+  elseif(NOT _capnp_f_head STREQUAL CAPNP_FORTRAN_PIN)
+    set(_capnp_f_need_checkout TRUE)
+  endif()
+  if(_capnp_f_need_checkout)
     execute_process(
-      COMMAND git -C "${CAPNP_FORTRAN_ROOT}" checkout "${CAPNP_FORTRAN_PIN}"
+      COMMAND git -C "${CAPNP_FORTRAN_ROOT}" checkout --detach
+              "${CAPNP_FORTRAN_PIN}"
       RESULT_VARIABLE _capnp_f_co_rc
     )
     if(NOT _capnp_f_co_rc EQUAL 0)
       message(FATAL_ERROR "Failed to checkout capnp-fortran ${CAPNP_FORTRAN_PIN}")
+    endif()
+    execute_process(
+      COMMAND git -C "${CAPNP_FORTRAN_ROOT}" rev-parse HEAD
+      OUTPUT_VARIABLE _capnp_f_head
+      OUTPUT_STRIP_TRAILING_WHITESPACE
+      COMMAND_ERROR_IS_FATAL ANY
+    )
+    if(NOT _capnp_f_head STREQUAL CAPNP_FORTRAN_PIN)
+      message(FATAL_ERROR
+        "capnp-fortran HEAD ${_capnp_f_head} != ${CAPNP_FORTRAN_PIN}")
     endif()
   endif()
   set(CAPNP_F_SOURCES
@@ -241,11 +291,10 @@ if(NWCHEMC_NEEDS_CAPNP_C)
     Fortran_VISIBILITY_PRESET hidden
   )
 
-  # Capabilities lives in its own object so nwchemc_params consumers without a
-  # backend (nwchemc.c or nwchemc_stub.c) never pull the getter symbols.
+  # Getter symbols need a backend (nwchemc.c or nwchemc_stub.c). Keep them out
+  # of this archive so parser-only consumers do not pull them.
   add_library(nwchemc_params STATIC
     src/nwchemc_params.c
-    src/nwchemc_capabilities.c
     ${NWCHEMC_SCHEMA_CAPNP_C}
   )
   set_target_properties(nwchemc_params PROPERTIES
@@ -326,6 +375,15 @@ if(NWCHEMC_WITH_NWCHEM)
   )
   separate_arguments(GA_LDFLAGS UNIX_COMMAND "${GA_LDFLAGS_RAW}")
   separate_arguments(GA_LIBS UNIX_COMMAND "${GA_LIBS_RAW}")
+  # ga-config --libs emits LP64 system -lopenblas. Embed objects are ILP64
+  # (EXT_INT, -fdefault-integer-8) and must link libext libnwc_openblas.
+  set(_nwchemc_ga_libs)
+  foreach(_ga_lib IN LISTS GA_LIBS)
+    if(NOT _ga_lib STREQUAL "-lopenblas")
+      list(APPEND _nwchemc_ga_libs "${_ga_lib}")
+    endif()
+  endforeach()
+  set(GA_LIBS ${_nwchemc_ga_libs} "-lnwc_openblas")
 
   execute_process(
     COMMAND
@@ -390,6 +448,7 @@ if(NWCHEMC_WITH_NWCHEM)
   target_compile_options(nwchemc_legacy PRIVATE
     ${NWCHEM_FORTRAN_OPTIONS}
     $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-std=legacy>
+    $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-fallow-argument-mismatch>
   )
 
   set(NWCHEMC_LIBRARY_TYPE STATIC)
@@ -404,7 +463,11 @@ if(NWCHEMC_WITH_NWCHEM)
     src/nwchemc_capabilities.c
     src/nwchem_embed_c_api.f90
   )
-  target_link_libraries(nwchemc PRIVATE nwchemc_apply_f)
+  if(NWCHEMC_BUILD_SHARED)
+    target_link_libraries(nwchemc PRIVATE nwchemc_apply_f)
+  else()
+    target_link_libraries(nwchemc PUBLIC nwchemc_apply_f)
+  endif()
   set_target_properties(nwchemc PROPERTIES
     VERSION "${PROJECT_VERSION}"
     SOVERSION "${PROJECT_VERSION_MAJOR}"
@@ -429,6 +492,8 @@ if(NWCHEMC_WITH_NWCHEM)
     $<$<COMPILE_LANGUAGE:C>:-Wpedantic>
     $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-fdefault-integer-8>
     $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-ffast-math>
+    $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-std=legacy>
+    $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-fallow-argument-mismatch>
   )
 
   set(NWCHEM_LINK_ITEMS
@@ -449,18 +514,28 @@ if(NWCHEMC_WITH_NWCHEM)
     "-lpthread"
     "-lm"
   )
-  target_link_libraries(nwchemc PRIVATE
-    nwchemc_legacy
-    nwchemc_params
-    ${NWCHEM_LINK_ITEMS}
-  )
+  # Whole-archive legacy so ga_create_JKblocked is present even though the
+  # embed objects do not reference it, and so it precedes NWChem moints.
+  if(NWCHEMC_BUILD_SHARED)
+    target_link_libraries(nwchemc PRIVATE
+      "$<LINK_LIBRARY:WHOLE_ARCHIVE,nwchemc_legacy>"
+      nwchemc_params
+      ${NWCHEM_LINK_ITEMS}
+    )
+  else()
+    target_link_libraries(nwchemc PUBLIC
+      "$<LINK_LIBRARY:WHOLE_ARCHIVE,nwchemc_legacy>"
+      nwchemc_params
+      ${NWCHEM_LINK_ITEMS}
+    )
+  endif()
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    # The embed interposition symbol must take precedence over NWChem moints.
     if(NWCHEMC_BUILD_SHARED)
       set(NWCHEMC_VERSION_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/src/libnwchemc.map")
       target_compile_definitions(nwchemc PRIVATE NWCHEMC_BUILDING_SHARED=1)
       target_link_options(nwchemc PRIVATE
         "LINKER:--allow-multiple-definition"
+        "LINKER:-z,defs"
         "LINKER:--version-script=${NWCHEMC_VERSION_SCRIPT}"
       )
       set_property(TARGET nwchemc APPEND PROPERTY LINK_DEPENDS "${NWCHEMC_VERSION_SCRIPT}")
@@ -548,6 +623,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
   if(TARGET nwchemc_params)
     add_executable(test_capabilities_cmocka
       tests/cmocka/test_capabilities_cmocka.c
+      src/nwchemc_capabilities.c
     )
     target_link_libraries(test_capabilities_cmocka PRIVATE
       nwchemc_params
