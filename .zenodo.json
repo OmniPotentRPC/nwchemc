@@ -1,0 +1,29 @@
+{
+  "title": "nwchemc",
+  "description": "nwchemc is the C and Fortran embedding shim for NWChem. It exposes energy, gradient, and Cap'n Proto parameter interfaces (PotentialConfig, NWChemParams, ForceInput, PotentialResult) for rgpot and eOn, and builds libnwchemc.so with the embed entry points for RTDB, geometry, basis, properties, stress, optimization, and frequencies.",
+  "upload_type": "software",
+  "version": "1.3.4",
+  "publication_date": "2026-12-17",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Goswami, Rohit",
+      "affiliation": "TurtleTech ehf",
+      "orcid": "0000-0002-2393-8056"
+    }
+  ],
+  "keywords": [
+    "NWChem",
+    "C ABI",
+    "Fortran",
+    "Cap'n Proto",
+    "rgpot"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/OmniPotentRPC/nwchemc",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
