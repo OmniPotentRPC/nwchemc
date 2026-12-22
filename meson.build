@@ -1214,8 +1214,8 @@ if get_option('with_tests')
       nwchem_stress_test = executable(
         'test_nwchem_stress',
         'tests/test_nwchem_stress.c',
-        include_directories: inc,
-        dependencies: [math_dep, cmocka_dep, nwchemc_dep],
+        include_directories: [inc] + nwchemc_params_includes,
+        dependencies: [math_dep, cmocka_dep, nwchemc_dep] + nwchemc_params_deps,
         c_args: common_c_args + [
           '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
           '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
