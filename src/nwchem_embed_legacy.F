@@ -1270,8 +1270,8 @@ C        atomic guess before reporting failure.
       logical status
       double precision hval
       character*255 filehess
-      external task_hessian, util_file_name
-      logical task_hessian
+      external task_energy, task_hessian, util_file_name
+      logical task_energy, task_hessian
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -1326,23 +1326,25 @@ C        atomic guess before reporting failure.
          errmsg = 'method RTDB setup failed'
          return
       endif
-      status = rtdb_cput(rtdb, 'task:operation', 1, 'hessian')
+      status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
+C     Differences of gradients leave the energy of the last displaced
+C     geometry behind, so the energy comes from a run of its own.
+      if (.not. task_energy(rtdb)) then
+         errmsg = 'task_energy/scf failed'
+         return
+      endif
+      call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
+     $     status)
+      if (.not. status) then
+         errmsg = 'rtdb_get task/postscf energy failed'
+         return
+      endif
+      status = rtdb_cput(rtdb, 'task:operation', 1, 'hessian')
       if (.not. task_hessian(rtdb)) then
          errmsg = 'task_hessian failed'
          return
-      endif
-      if (.not. rtdb_get(rtdb, 'task:energy', mt_dbl, 1,
-     $     energy_h)) then
-         if (.not. rtdb_get(rtdb, 'scf:energy', mt_dbl, 1,
-     $        energy_h)) then
-            if (.not. rtdb_get(rtdb, 'dft:energy', mt_dbl, 1,
-     $         energy_h)) then
-               errmsg = 'rtdb_get task/scf/dft energy failed'
-               return
-            endif
-         endif
       endif
       if (.not. rtdb_cget(rtdb, 'task:hessian file name', 1,
      $     filehess)) then
@@ -1450,8 +1452,8 @@ C        atomic guess before reporting failure.
       character*(*) errmsg
       integer n3, nhess, i
       logical status, ignore
-      external task_freq
-      logical task_freq
+      external task_energy, task_freq
+      logical task_energy, task_freq
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -1538,23 +1540,24 @@ C        atomic guess before reporting failure.
          ignore = rtdb_delete(rtdb, 'vib:entropy')
          ignore = rtdb_delete(rtdb, 'vib:Cv')
       endif
-      status = rtdb_cput(rtdb, 'task:operation', 1, 'freq')
+      status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
+C     See nwchem_legacy_hessian for the order.
+      if (.not. task_energy(rtdb)) then
+         errmsg = 'task_energy/scf failed'
+         return
+      endif
+      call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
+     $     status)
+      if (.not. status) then
+         errmsg = 'rtdb_get task/postscf energy failed'
+         return
+      endif
+      status = rtdb_cput(rtdb, 'task:operation', 1, 'freq')
       if (.not. task_freq(rtdb)) then
          errmsg = 'task_freq failed'
          return
-      endif
-      if (.not. rtdb_get(rtdb, 'task:energy', mt_dbl, 1,
-     $     energy_h)) then
-         if (.not. rtdb_get(rtdb, 'scf:energy', mt_dbl, 1,
-     $        energy_h)) then
-            if (.not. rtdb_get(rtdb, 'dft:energy', mt_dbl, 1,
-     $         energy_h)) then
-               errmsg = 'rtdb_get task/scf/dft energy failed'
-               return
-            endif
-         endif
       endif
       if (.not. rtdb_get(rtdb, 'vib:frequencies', mt_dbl, n3,
      $     frequencies_cm1(1))) then

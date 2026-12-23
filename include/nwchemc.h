@@ -127,7 +127,8 @@ NWCHEMC_API NWChemCResult nwchemc_energy_forces(
  * @param params_capnp_size_bytes Size of `params_capnp` in bytes.
  * @param hessian_h_bohr2 Output dense row-major Hessian in Hartree/Bohr^2,
  *        length `(n_atoms * 3) * (n_atoms * 3)`.
- * @return Calculation result and status message.
+ * @return Calculation result and status message. The energy belongs to
+ *         `positions_ang`, also when NWChem takes differences of gradients.
  */
 NWCHEMC_API NWChemCResult nwchemc_hessian(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,

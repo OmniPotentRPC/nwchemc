@@ -289,6 +289,8 @@ class CMakeRealNWChemContractTest(unittest.TestCase):
                 "tests/test_nwchem_start_vectors.c",
                 "nwchem-rgpot-smoke",
                 "tests/test_nwchem_rgpot_smoke.c",
+                "nwchem-derivatives",
+                "tests/test_nwchem_derivatives.c",
                 "force_input_h2_ev.capnp.txt",
                 "force_input_h2_bohr_ev.capnp.txt",
                 "nwchem-hessian",

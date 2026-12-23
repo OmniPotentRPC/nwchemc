@@ -1601,6 +1601,29 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       "${NWCHEMC_FORCE_INPUT_H2_BOHR_EV_BIN}"
     )
 
+    add_executable(nwchem-derivatives tests/test_nwchem_derivatives.c)
+    target_sources(nwchem-derivatives PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
+    target_include_directories(nwchem-derivatives PRIVATE
+      ${NWCHEMC_INCLUDE_DIRS}
+      "${CMAKE_CURRENT_SOURCE_DIR}/schema"
+      "${NWCHEMC_SCHEMA_BUILD_DIR}"
+      ${CAPNP_C_INCLUDES}
+    )
+    target_link_libraries(nwchem-derivatives PRIVATE
+      nwchemc
+      capnp_c_runtime
+      PkgConfig::CMOCKA
+    )
+    if(NWCHEMC_M_LIBRARY)
+      target_link_libraries(nwchem-derivatives PRIVATE "${NWCHEMC_M_LIBRARY}")
+    endif()
+    target_compile_options(nwchem-derivatives PRIVATE ${NWCHEMC_COMMON_C_WARNINGS})
+    target_compile_definitions(nwchem-derivatives PRIVATE
+      "NWCHEMC_TEST_SCRATCH_DIR=\"${NWCHEMC_TEST_SCRATCH}\""
+      "NWCHEMC_TEST_PERMANENT_DIR=\"${NWCHEMC_TEST_PERMANENT}\""
+    )
+    nwchemc_add_real_nwchem_test(nwchem-derivatives nwchem-derivatives)
+
     add_executable(nwchem-potential-config-pseudopotential
       tests/test_nwchem_potential_config_pseudopotential.c
       tests/nwchem_configured_pseudopotential_rtdb_probe.F
