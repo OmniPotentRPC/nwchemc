@@ -101,6 +101,8 @@ C     RTDB in permanent/scratch via util_file_name (needs dirs above).
       external nxtask_init
       ok = -1
       if (rtdb .ge. 0) then
+C        The database holds the only reference to the open geometry.
+         call nwchemc_reset_geom_hold(rtdb)
          status = rtdb_close(rtdb, 'delete')
          if (.not. status) return
          rtdb = -1

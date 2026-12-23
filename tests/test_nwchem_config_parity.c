@@ -124,6 +124,46 @@ static void test_structured_config_matches_text_blocks(void **state) {
   free(text_params);
 }
 
+/* Each turn applies a configuration and evaluates two geometries, the second
+ * one in the geometry object that the layer keeps open. NWChem has five of
+ * these objects, so a turn has to give its object back. */
+static void test_sessions_can_take_turns(void **state) {
+  (void)state;
+  static const int hydrogen[2] = {1, 1};
+  static const double bonds[2] = {0.74, 0.78};
+  size_t text_params_size = 0;
+  size_t config_size = 0;
+  unsigned char *text_params = read_file(g_text_params_path, &text_params_size);
+  unsigned char *config = read_file(g_config_path, &config_size);
+  assert_non_null(text_params);
+  assert_non_null(config);
+  NWChemCSession *sessions[2] = {
+      nwchemc_session_create(text_params, text_params_size),
+      nwchemc_session_create_from_config(config, config_size),
+  };
+  free(config);
+  free(text_params);
+  assert_non_null(sessions[0]);
+  assert_non_null(sessions[1]);
+
+  double expected[2] = {0.0, 0.0};
+  for (int turn = 0; turn < 12; ++turn) {
+    for (int step = 0; step < 2; ++step) {
+      const double positions[6] = {0.0, 0.0, 0.0, 0.0, 0.0, bonds[step]};
+      double gradient[6] = {0.0};
+      NWChemCResult result = nwchemc_session_energy_gradient(
+          sessions[turn % 2], 2, positions, hydrogen, gradient);
+      if (!result.ok)
+        fail_msg("turn %d, geometry %d: %s", turn, step, result.message);
+      if (turn == 0)
+        expected[step] = result.energy_h;
+      assert_close_value("energy", result.energy_h, expected[step], 1.0e-10);
+    }
+  }
+  nwchemc_session_destroy(sessions[1]);
+  nwchemc_session_destroy(sessions[0]);
+}
+
 int main(int argc, char **argv) {
   if (argc != 4) {
     fprintf(stderr,
@@ -136,6 +176,7 @@ int main(int argc, char **argv) {
   g_force_input_path = argv[3];
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_structured_config_matches_text_blocks),
+      cmocka_unit_test(test_sessions_can_take_turns),
   };
   return cmocka_run_group_tests(tests, setup_nwchem_dirs, teardown_nwchem);
 }
