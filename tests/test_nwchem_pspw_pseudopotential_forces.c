@@ -76,8 +76,9 @@ static int teardown_nwchem(void **state) {
   return 0;
 }
 
-/* In Hartree/Bohr. Two runs of the plane-wave code stop at slightly different
- * orbitals, and their forces differ by less than this. */
+/* In Hartree/Bohr. Each run of the plane-wave code continues from the orbitals
+ * of the run before it. The error of a force is of first order in the orbitals,
+ * so the inputs ask for an energy converged to 1e-10 Hartree. */
 static void assert_close_force(const char *label, int index, double actual,
                                double expected) {
   double scale = fmax(1.0, fmax(fabs(actual), fabs(expected)));
