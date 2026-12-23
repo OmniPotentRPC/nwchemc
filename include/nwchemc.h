@@ -119,6 +119,9 @@ NWCHEMC_API NWChemCResult nwchemc_energy_forces(
 /**
  * @brief Compute a Cartesian nuclear Hessian for an atomic configuration.
  *
+ * Next to point charges and with constraint springs the Hessian comes from
+ * central differences of gradients.
+ *
  * @param n_atoms Number of atoms.
  * @param positions_ang Flat Cartesian coordinate array in Angstrom, length
  *        `n_atoms * 3`.

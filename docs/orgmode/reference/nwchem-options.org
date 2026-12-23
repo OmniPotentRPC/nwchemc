@@ -839,6 +839,21 @@ keywords whose grammar is better preserved as literal input.
 The intern inventory guarantees every schema enum/field/stanza/ABI symbol has a
 documented intern row with stub vs embed applicability.
 
+* Point Charges and Constraints
+Point charges (~bq~) and constraints (~constraints~) of the input act in every
+call: energies, gradients, Hessians, frequencies, properties, and optimizations.
+A fixed atom keeps its coordinates in an optimization, and a spring adds its
+energy and its forces.
+
+The analytic Hessian of NWChem has no terms for point charges and springs.
+With either of them the Hessian comes from central differences of gradients with
+a step of 0.001 Bohr.
+~set task:numerical logical .true.~ in an input block selects these differences
+for other calculations too, and NWChem then also takes a gradient from
+differences of energies.
+~set task:numerical logical .false.~ keeps the analytic Hessian, without those
+terms.
+
 * Upstream / Reference Coverage Boundary
 The curated ~NWChemModuleName~ enum tracks NWChem input-handler names (see
 ~tests/test_schema_module_coverage.py~). Method-specific option dictionaries

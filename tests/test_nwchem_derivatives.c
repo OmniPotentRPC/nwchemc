@@ -1,4 +1,6 @@
-// NWChem's Hessian against central differences of its gradient.
+// NWChem's gradient and Hessian against central differences of its energy and
+// its gradient. Point charges and constraints of the input have to act in every
+// call.
 
 #include "nwchem_test_files.h"
 #include "nwchemc.h"
@@ -163,6 +165,24 @@ static void report(const char *what, struct worst worst) {
                 worst.difference, worst.allowed);
 }
 
+static void check_gradient(const struct setting *setting) {
+  double gradient[N_COORDS] = {0.0};
+  const double energy = gradient_at(setting, kWaterAng, gradient);
+  assert_true(fabs(energy - energy_at(setting, kWaterAng)) < kEnergyError);
+  struct worst worst = {0.0, 0.0};
+  for (int i = 0; i < N_COORDS; ++i) {
+    double energies[4];
+    for (int k = 0; k < 4; ++k) {
+      double x[N_COORDS];
+      move(x, i, k);
+      energies[k] = energy_at(setting, x);
+    }
+    compare(&worst, gradient[i], slope_of(energies, kEnergyError),
+            kGradientError, "gradient", i, 0);
+  }
+  report("gradient", worst);
+}
+
 // The gradients may come from another setting that describes the same molecule.
 static void check_hessian(const struct setting *setting,
                           const struct setting *gradients_of) {
@@ -199,9 +219,134 @@ static void test_hessian_from_differences_of_nwchem(void **state) {
   check_hessian(&numerical, &kFreeWater);
 }
 
+// The text of this bq stanza has about 7000 characters. The only charge that
+// is not zero stands in the last line.
+static void test_the_last_charge_of_a_long_list_counts(void **state) {
+  (void)state;
+  enum { N_ZERO = 100 };
+  double charges[N_ZERO + 1][4] = {{0.0}};
+  for (int i = 0; i < N_ZERO; ++i) {
+    charges[i][0] = 5.0 + i / 3.0;
+    charges[i][1] = 5.0 + i / 7.0;
+    charges[i][2] = 5.0 + i / 11.0;
+  }
+  charges[N_ZERO][2] = 3.0;
+  charges[N_ZERO][3] = 0.5;
+  const struct setting one = {.n_charges = 1, .charges = &charges[N_ZERO]};
+  const struct setting many = {.n_charges = N_ZERO + 1, .charges = charges};
+  const double energy = energy_at(&one, kWaterAng);
+  assert_true(fabs(energy - energy_at(&kFreeWater, kWaterAng)) > 1.0e-3);
+  assert_true(fabs(energy - energy_at(&many, kWaterAng)) < kEnergyError);
+}
+
+static void test_forces_and_hessian_next_to_a_charge(void **state) {
+  (void)state;
+  double charge[1][4] = {{0.4, -0.3, 2.6, 0.5}};
+  const struct setting next_to_it = {.n_charges = 1, .charges = charge};
+  check_gradient(&next_to_it);
+  check_hessian(&next_to_it, &next_to_it);
+}
+
+// E = K (r - R0)^2 in Hartree and Bohr adds 2 K (r - R0) u to the gradient and
+// 2 K (u u^T + (r - R0) / r (1 - u u^T)) to the Hessian, with the unit vector u
+// from the first hydrogen to the oxygen.
+static void test_spring_adds_its_closed_form(void **state) {
+  (void)state;
+  const double k = 0.05, r0 = 1.5;
+  const struct setting on_a_spring = {
+      .text = "constraints\n  spring bond 1 2 0.05 1.5\nend"};
+  double u[3], r = 0.0;
+  for (int i = 0; i < 3; ++i) {
+    u[i] = (kWaterAng[i] - kWaterAng[3 + i]) * kAngstromToBohr;
+    r += u[i] * u[i];
+  }
+  r = sqrt(r);
+  for (int i = 0; i < 3; ++i)
+    u[i] /= r;
+
+  const double energy = k * (r - r0) * (r - r0);
+  assert_true(fabs(energy_at(&on_a_spring, kWaterAng) -
+                   energy_at(&kFreeWater, kWaterAng) - energy) <
+              2.0 * kEnergyError);
+  double without[N_COORDS], with[N_COORDS];
+  assert_true(fabs(gradient_at(&on_a_spring, kWaterAng, with) -
+                   gradient_at(&kFreeWater, kWaterAng, without) - energy) <
+              2.0 * kEnergyError);
+  const double force = 2.0 * k * (r - r0);
+  for (int i = 0; i < N_COORDS; ++i) {
+    const double expected =
+        i < 3 ? force * u[i] : (i < 6 ? -force * u[i - 3] : 0.0);
+    assert_true(fabs(with[i] - without[i] - expected) < 2.0 * kGradientError);
+  }
+
+  double hessian[2][N_COORDS * N_COORDS];
+  hessian_at(&kFreeWater, kWaterAng, hessian[0]);
+  hessian_at(&on_a_spring, kWaterAng, hessian[1]);
+  double largest = 0.0;
+  for (int i = 0; i < N_COORDS; ++i) {
+    for (int j = 0; j < N_COORDS; ++j) {
+      double expected = 0.0;
+      if (i < 6 && j < 6) {
+        const double along = u[i % 3] * u[j % 3];
+        const double across = (i % 3 == j % 3 ? 1.0 : 0.0) - along;
+        expected =
+            (i / 3 == j / 3 ? 2.0 : -2.0) * k * (along + (r - r0) / r * across);
+      }
+      const int at = i * N_COORDS + j;
+      largest = fmax(largest, fabs(hessian[1][at] - hessian[0][at] - expected));
+    }
+  }
+  print_message("spring, Hessian: largest difference %.1e\n", largest);
+  assert_true(largest < kGradientError + kHessianError);
+}
+
+// The first hydrogen stands 0.14 Angstrom too far from the oxygen.
+static const double kStretchedAng[N_COORDS] = {0.01,  -0.02, 0.10,  0.36, 0.86,
+                                               -0.48, -0.24, -0.74, -0.47};
+
+static void optimum_of(const struct setting *setting, double *optimum) {
+  size_t size = 0;
+  unsigned char *message = water_message(setting, &size);
+  energy_of(
+      nwchemc_optimize(N_ATOMS, kStretchedAng, kWater, message, size, optimum),
+      message, "nwchemc_optimize");
+}
+
+// NWChem's optimizer stops below 4.5e-4 Hartree/Bohr in every component.
+static void test_optimum_on_a_spring(void **state) {
+  (void)state;
+  const struct setting on_a_spring = {
+      .text = "constraints\n  spring bond 1 2 0.05 2.6\nend"};
+  double optimum[N_COORDS], gradient[N_COORDS];
+  optimum_of(&on_a_spring, optimum);
+  gradient_at(&on_a_spring, optimum, gradient);
+  for (int i = 0; i < N_COORDS; ++i)
+    assert_true(fabs(gradient[i]) < 4.5e-4);
+}
+
+static void test_fixed_atom_stays(void **state) {
+  (void)state;
+  const struct setting with_fixed_oxygen = {
+      .text = "constraints\n  fix atom 1\nend"};
+  double moved[N_COORDS], fixed[N_COORDS];
+  optimum_of(&kFreeWater, moved);
+  optimum_of(&with_fixed_oxygen, fixed);
+  double shift = 0.0;
+  for (int i = 0; i < 3; ++i) {
+    shift = fmax(shift, fabs(moved[i] - kStretchedAng[i]));
+    assert_true(fabs(fixed[i] - kStretchedAng[i]) < 1.0e-12);
+  }
+  assert_true(shift > 1.0e-3);
+}
+
 int main(void) {
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_hessian_from_differences_of_nwchem),
+      cmocka_unit_test(test_the_last_charge_of_a_long_list_counts),
+      cmocka_unit_test(test_forces_and_hessian_next_to_a_charge),
+      cmocka_unit_test(test_spring_adds_its_closed_form),
+      cmocka_unit_test(test_optimum_on_a_spring),
+      cmocka_unit_test(test_fixed_atom_stays),
   };
   return cmocka_run_group_tests(tests, setup_nwchem_dirs, teardown_nwchem);
 }
