@@ -87,10 +87,11 @@ C     RTDB in permanent/scratch via util_file_name (needs dirs above).
 
       subroutine nwchem_legacy_reset_rtdb(rtdb, ok)
       implicit none
+#include "mafdecls.fh"
 #include "rtdb.fh"
 #include "cfileprefix.fh"
       integer rtdb, ok
-      logical status
+      logical status, restart_ccsd
       character*256 rtdb_name
       external util_file_name
       external util_file_info_rtdb
@@ -118,6 +119,16 @@ C     RTDB in permanent/scratch via util_file_name (needs dirs above).
      $     .false.)
       call geom_hnd_parallel(.true.)
       call nxtask_init(rtdb)
+C     NWChem starts a CCSD run from the amplitude file of the run before
+C     it, and all runs here share one file name. A second run at one
+C     geometry reaches a residual of zero, NWChem divides by it in the
+C     DIIS step and stores NaN, and every later run starts from NaN.
+C     Start from the MP2 amplitudes. The input is read after this and
+C     may set ccsd:restart again.
+      restart_ccsd = .false.
+      status = rtdb_put(rtdb, 'ccsd:restart', mt_log, 1,
+     $     restart_ccsd)
+      if (.not. status) return
       ok = 0
       return
       end

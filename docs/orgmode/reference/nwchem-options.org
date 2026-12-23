@@ -140,6 +140,10 @@ the promoted lines and writes the same values as typed RTDB entries:
 | ~useTriplesDriverOpenmp~ | ~set ccsd:use_trpdrv_omp logical <value>~ | ~ccsd:use_trpdrv_omp~ |
 | ~useTriplesDriverOffload~ | ~set ccsd:use_trpdrv_offload logical <value>~ | ~ccsd:use_trpdrv_offload~ |
 
+Every CCSD run starts from the MP2 amplitudes. NWChem by itself continues from
+the amplitude file of the run before, and a run repeated at one geometry can
+leave NaN there. ~set ccsd:restart logical .true.~ selects the file again.
+
 ~NWChemTceStanza~ reads the Tensor Contraction Engine coupled-cluster surface
 from the same Cap'n Proto message. Full-deck rendering emits a ~tce~ block.
 Embed rendering omits promoted TCE lines and writes typed ~tce:*~ RTDB entries

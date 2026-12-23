@@ -115,6 +115,33 @@ static void test_h2_postscf_energy_finite(void **state) {
   free(params);
 }
 
+/* The orbitals and amplitudes of earlier calls stay in the directories of NWChem.
+ * They must not change the answer. */
+static void test_repeated_calls_give_the_same_energy(void **state) {
+  (void)state;
+  assert_int_equal(isolate_embed_dirs(g_label), 0);
+  size_t params_size = 0;
+  unsigned char *params = read_file(g_params_path, &params_size);
+  assert_non_null(params);
+
+  const int atomic_numbers[2] = {1, 1};
+  const double positions_ang[6] = {0.0, 0.0, -0.3707, 0.0, 0.0, 0.3707};
+  double first = 0.0;
+  for (int call = 1; call <= 6; ++call) {
+    NWChemCResult result = nwchemc_energy(2, positions_ang, atomic_numbers,
+                                          params, params_size);
+    if (!result.ok)
+      fail_msg("%s energy failed at call %d: %s", g_label, call,
+               result.message);
+    if (call == 1)
+      first = result.energy_h;
+    if (!(fabs(result.energy_h - first) <= 1.0e-10))
+      fail_msg("%s energy is %.15g at call %d and was %.15g at first",
+               g_label, result.energy_h, call, first);
+  }
+  free(params);
+}
+
 int main(int argc, char **argv) {
   if (argc != 3) {
     fprintf(stderr, "usage: %s LABEL PARAMS_BIN\n", argv[0]);
@@ -124,6 +151,7 @@ int main(int argc, char **argv) {
   g_params_path = argv[2];
   const struct CMUnitTest tests[] = {
       cmocka_unit_test(test_h2_postscf_energy_finite),
+      cmocka_unit_test(test_repeated_calls_give_the_same_energy),
   };
   return cmocka_run_group_tests(tests, NULL, teardown_nwchem);
 }

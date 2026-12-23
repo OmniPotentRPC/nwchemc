@@ -1,0 +1,1 @@
+Repeated CCSD calculations at one geometry no longer fail from about the fifth call on. NWChem continued each run from the amplitude file of the run before, which held NaN once a residual was exactly zero, and every later CCSD run in that directory failed. Each run starts from the MP2 amplitudes now. `set ccsd:restart logical .true.` selects the file again.
