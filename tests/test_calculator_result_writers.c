@@ -421,12 +421,19 @@ static int list64_len(capn_list64 list) {
   return list.p.len;
 }
 
+/* A decoded view holds unresolved list pointers, and the accessors of the
+ * runtime return zero for those. */
+static double list64_at(capn_list64 list, int i) {
+  capn_resolve(&list.p);
+  return capn_to_f64(capn_get64(list, i));
+}
+
 static void assert_finite_list(capn_list64 list, int expected_len,
                                const char *field) {
   int len = list64_len(list);
   assert_int_equal(len, expected_len);
   for (int i = 0; i < expected_len; ++i) {
-    double v = capn_to_f64(capn_get64(list, i));
+    double v = list64_at(list, i);
     if (!isfinite(v))
       fail_msg("%s[%d] not finite", field, i);
   }
@@ -492,7 +499,7 @@ static void test_public_calculator_matrix(void **state) {
     printf("calc_matrix forces ok energy_finite=1 forces_len=%d nbytes=%zu "
            "api=nwchemc_session_calculate_forces_result\n",
            list64_len(pr.forces), n);
-    double f0 = capn_to_f64(capn_get64(pr.forces, 0));
+    double f0 = list64_at(pr.forces, 0);
     capn_free(&arena);
     n = 0;
     NWChemCResult f2 = nwchemc_session_calculate_forces_result(
@@ -502,7 +509,7 @@ static void test_public_calculator_matrix(void **state) {
     struct capn arena2;
     struct PotentialResult pr2 = decode_result(buf, n, &arena2);
     assert_finite_list(pr2.forces, ndof, "forces");
-    assert_true(fabs(f0 - capn_to_f64(capn_get64(pr2.forces, 0))) < 1e-12);
+    assert_true(fabs(f0 - list64_at(pr2.forces, 0)) < 1e-12);
     printf("calc_matrix forces_rerun ok delta=0 forces_len=%d\n",
            list64_len(pr2.forces));
     capn_free(&arena2);
@@ -568,7 +575,7 @@ static void test_public_calculator_matrix(void **state) {
     int plen = list64_len(pr.polarizability);
     assert_true(plen > 0);
     for (int i = 0; i < plen; ++i)
-      assert_true(isfinite(capn_to_f64(capn_get64(pr.polarizability, i))));
+      assert_true(isfinite(list64_at(pr.polarizability, i)));
     printf("calc_matrix polarizability ok energy_finite=1 pol_len=%d nbytes=%zu "
            "api=nwchemc_session_calculate_polarizability_result\n",
            list64_len(pr.polarizability), n);
@@ -638,8 +645,8 @@ static void test_public_calculator_matrix(void **state) {
     assert_int_equal(flen, ilen);
     assert_int_equal(flen, ndof);
     for (int i = 0; i < flen; ++i) {
-      assert_true(isfinite(capn_to_f64(capn_get64(pr.frequencies, i))));
-      assert_true(isfinite(capn_to_f64(capn_get64(pr.intensities, i))));
+      assert_true(isfinite(list64_at(pr.frequencies, i)));
+      assert_true(isfinite(list64_at(pr.intensities, i)));
     }
     printf("calc_matrix frequencies ok energy_finite=1 freq_len=%d "
            "inten_len=%d nbytes=%zu "
