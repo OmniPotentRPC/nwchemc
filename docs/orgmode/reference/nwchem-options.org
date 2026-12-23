@@ -21,7 +21,7 @@ stanzas for NWChem input blocks.
 | ~enginePath~ | Path of the ~nwchemc~ library that answers the call. Links and other spellings of the path are accepted; the path of another library is refused. |
 | ~nwchemRoot~ | Optional runtime root hint exported as ~NWCHEM_TOP~. |
 | ~scratchDir~ | Optional scratch directory exported as ~NWCHEM_SCRATCH_DIR~. |
-| ~permanentDir~ | Optional permanent directory exported as ~NWCHEM_PERMANENT_DIR~. |
+| ~permanentDir~ | Optional permanent directory exported as ~NWCHEM_PERMANENT_DIR~. NWChem writes its orbital files there and starts from them, so give each system a directory of its own. |
 | ~inputStanzas~ | Structured NWChem input blocks. |
 | ~inputBlocks~ | Raw NWChem input text applied after structured stanzas. |
 
@@ -332,6 +332,13 @@ The special ~exchange_correlation new ...~ grammar remains represented with
 | ~diis~ / ~nfock~ / ~levelShift~ | convergence DIIS / lshift lines | ~dft:diis~ / ~nfock~ / ~rlshift~; omitted from embed render |
 | ~vectorsInput~ / ~vectorsOutput~ | ~vectors input/output <path>~ | ~dft:input vectors~ / ~dft:output vectors~; omitted from embed render |
 | ~directives~ | Residual unmodeled DFT cards only | True escape hatch (not gridSpec / convergence / odft / diis) |
+
+~vectorsInput~ names the start of the first run of a configuration: an orbital
+file, or ~atomic~ for the superposed densities of the atoms. Without it, that
+run starts from the orbital file in ~permanentDir~ if there is one, and else
+from the atoms. Each later run of the configuration starts from the orbitals of
+the run before it. The same holds for ~vectors input~ in an input block and for
+the SCF stanza.
 
 Fermi smearing and related occupancy controls can also be expressed with
 ~NWChemSetDirective~, for example RTDB keys under ~dft:*~, or with explicit DFT

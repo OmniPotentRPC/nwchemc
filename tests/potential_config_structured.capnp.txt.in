@@ -15,7 +15,8 @@
         dft = (
           direct = true,
           xc = "pbe0",
-          smearing = (sigmaHartree = 0.001, mode = fixsz)
+          smearing = (sigmaHartree = 0.001, mode = fixsz),
+          vectorsInput = "atomic"
         )
       )
     ]

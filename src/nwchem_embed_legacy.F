@@ -349,15 +349,14 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       double precision energy_h
       double precision grad_h_bohr(*)
       character*(*) errmsg
-      character*255 vectors_in
-      integer n3, i
+      integer n3
       integer warm_n
-      logical status, have_movecs, warm_ok
+      logical status, warm_ok
       save warm_n
       data warm_n / -1 /
       external task_gradient
       logical task_gradient
-      external nw_inp_from_character, util_file_name, util_file_name_resolve
+      external nw_inp_from_character
       logical nw_inp_from_character
 
       ok = -1
@@ -421,43 +420,10 @@ C     Full method setup (same as energy_only), including inputBlocks.
          errmsg = 'method RTDB setup failed'
          return
       endif
-      call util_file_name('movecs', .false., .false., vectors_in)
-      call util_file_name_resolve(vectors_in, .false.)
-      status = rtdb_cput(rtdb, 'scf:output vectors', 1, vectors_in)
-      if (.not. status) then
-         errmsg = 'rtdb_cput scf:output vectors failed'
-         return
-      endif
-      i = inp_strlen(vectors_in)
-      vectors_in(i+1:) = ' '
-      inquire(file=vectors_in, exist=have_movecs)
-      if (have_movecs) then
-         status = rtdb_cput(rtdb, 'scf:input vectors', 1, vectors_in)
-      else
-         status = rtdb_cput(rtdb, 'scf:input vectors', 1, 'atomic')
-      endif
-      if (.not. status) then
-         errmsg = 'rtdb_cput scf:input vectors failed'
-         return
-      endif
       endif
 C     Both cold and warm paths: drive gradient with current geometry.
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
       status = rtdb_cput(rtdb, 'task:operation', 1, 'gradient')
-C     Prefer prior movecs after first force (warm SCF density).
-      if (warm_ok) then
-         call util_file_name('movecs', .false., .false., vectors_in)
-         call util_file_name_resolve(vectors_in, .false.)
-         i = inp_strlen(vectors_in)
-         vectors_in(i+1:) = ' '
-         inquire(file=vectors_in, exist=have_movecs)
-         if (have_movecs) then
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1,
-     $           vectors_in)
-            status = rtdb_cput(rtdb, 'scf:output vectors', 1,
-     $           vectors_in)
-         endif
-      endif
       if (.not. task_gradient(rtdb)) then
 C        Recovery rung: a warm start from another geometry's movecs can
 C        diverge where a cold atomic guess converges. Retry once from the
@@ -2057,6 +2023,58 @@ C        atomic guess before reporting failure.
       return
       end
 
+C     Orbital files of the SCF that a theory runs. Files that the input
+C     names stay. Otherwise the first run writes the orbital file of the
+C     permanent directory, and it starts from the file that it writes
+C     when an earlier run left one, else from the atoms. NWChem starts
+C     every later run from the file that the run before it wrote.
+      subroutine nwchemc_default_vectors(rtdb, theory_name, ok)
+      implicit none
+      integer rtdb
+      character*64 theory_name
+      logical ok
+
+      call nwchemc_module_vectors(rtdb, 'scf', ok)
+      if (.not. ok) return
+      if (theory_name(1:3) .eq. 'dft' .or.
+     $    theory_name(1:5) .eq. 'tddft' .or.
+     $    theory_name(1:5) .eq. 'sodft')
+     $   call nwchemc_module_vectors(rtdb, 'dft', ok)
+      return
+      end
+
+      subroutine nwchemc_module_vectors(rtdb, module, ok)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+#include "inp.fh"
+      integer rtdb
+      character*3 module
+      logical ok
+      character*255 movecs, start
+      logical have_movecs
+      integer i
+      external util_file_name, util_file_name_resolve
+
+      ok = .true.
+      movecs = ' '
+      if (.not. rtdb_cget(rtdb, module//':output vectors', 1,
+     $     movecs)) then
+         call util_file_name('movecs', .false., .false., movecs)
+         call util_file_name_resolve(movecs, .false.)
+         ok = rtdb_cput(rtdb, module//':output vectors', 1, movecs)
+         if (.not. ok) return
+      endif
+      if (rtdb_cget(rtdb, module//':input vectors', 1, start)) return
+      call util_file_name_resolve(movecs, .false.)
+      i = inp_strlen(movecs)
+      movecs(i+1:) = ' '
+      inquire(file=movecs, exist=have_movecs)
+      if (.not. have_movecs) movecs = 'atomic'
+      ok = rtdb_cput(rtdb, module//':input vectors', 1, movecs)
+      return
+      end
+
       subroutine nwchemc_apply_method_state(rtdb, theory_name, scf_type,
      $     charge, mult, dft_direct, dft_smear_on, dft_smear_sigma,
      $     dft_smear_spinset, scf_has_options, scf_maxiter,
@@ -2080,13 +2098,12 @@ C        atomic guess before reporting failure.
       double precision scf_thresh, scf_tol2e
       double precision gmax_tol, grms_tol, xmax_tol, xrms_tol
       logical ok
-      logical status, lval, have_movecs
-      integer nopen, ival, i
+      logical status, lval
+      integer nopen, ival
       double precision chg
-      character*255 vectors_in
       character*255 tddft_fn
       character*32 tce_model_existing
-      external util_file_name, util_file_name_resolve
+      external util_file_name
 
       ok = .true.
 C     New method/config: drop cached geometry handle.
@@ -2154,9 +2171,8 @@ C     New method/config: drop cached geometry handle.
             ok = ok .and. status
          endif
       endif
-C     Prefer permanent movecs so multi-call forces reuse MOs (not atomic guess).
-      call util_file_name('movecs', .false., .false., vectors_in)
-      call util_file_name_resolve(vectors_in, .false.)
+      call nwchemc_default_vectors(rtdb, theory_name, status)
+      ok = ok .and. status
       if (theory_name(1:3) .eq. 'dft' .or.
      $    theory_name(1:5) .eq. 'tddft' .or.
      $    theory_name(1:5) .eq. 'sodft') then
@@ -2172,24 +2188,6 @@ C        functionals (e.g. pbe0); leave inputBlocks XC (e.g. b3lyp) intact.
          endif
          call nwchemc_rtdb_put_int(rtdb, 'dft:mult', mult, status)
          ok = ok .and. status
-         status = rtdb_cput(rtdb, 'dft:output vectors', 1, vectors_in)
-         ok = ok .and. status
-         status = rtdb_cput(rtdb, 'scf:output vectors', 1, vectors_in)
-         ok = ok .and. status
-         i = inp_strlen(vectors_in)
-         vectors_in(i+1:) = ' '
-         inquire(file=vectors_in, exist=have_movecs)
-         if (have_movecs) then
-            status = rtdb_cput(rtdb, 'dft:input vectors', 1, vectors_in)
-            ok = ok .and. status
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1, vectors_in)
-            ok = ok .and. status
-         else
-            status = rtdb_cput(rtdb, 'dft:input vectors', 1, 'atomic')
-            ok = ok .and. status
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1, 'atomic')
-            ok = ok .and. status
-         endif
          nopen = mult - 1
          call nwchemc_rtdb_put_int(rtdb, 'dft:nopen', nopen, status)
          ok = ok .and. status
@@ -2271,17 +2269,6 @@ c        TDDFT SP forces: persist CI vectors + util paths + grad root.
             ok = ok .and. status
          endif
       else
-         status = rtdb_cput(rtdb, 'scf:output vectors', 1, vectors_in)
-         ok = ok .and. status
-         i = inp_strlen(vectors_in)
-         vectors_in(i+1:) = ' '
-         inquire(file=vectors_in, exist=have_movecs)
-         if (have_movecs) then
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1, vectors_in)
-         else
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1, 'atomic')
-         endif
-         ok = ok .and. status
          status = rtdb_cput(rtdb, 'scf:type', 1, scf_type)
          ok = ok .and. status
 c        Post-SCF theories (ccsd/mp2/tce/...) need HF reference scftype too.

@@ -1535,6 +1535,29 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       "${NWCHEMC_FORCE_INPUT_H2_EQ_BIN}"
     )
 
+    add_executable(nwchem-start-vectors tests/test_nwchem_start_vectors.c)
+    target_link_libraries(nwchem-start-vectors PRIVATE nwchemc PkgConfig::CMOCKA)
+    if(NWCHEMC_M_LIBRARY)
+      target_link_libraries(nwchem-start-vectors PRIVATE "${NWCHEMC_M_LIBRARY}")
+    endif()
+    target_compile_options(nwchem-start-vectors PRIVATE ${NWCHEMC_COMMON_C_WARNINGS})
+    target_compile_definitions(nwchem-start-vectors PRIVATE
+      "NWCHEMC_TEST_SCRATCH_DIR=\"${NWCHEMC_TEST_SCRATCH}\""
+      "NWCHEMC_TEST_PERMANENT_DIR=\"${NWCHEMC_TEST_PERMANENT}\""
+    )
+    add_dependencies(nwchem-start-vectors
+      nwchem_params_input_blocks_bin
+      potential_config_structured_bin
+      nwchem_params_structured_bin
+    )
+    nwchemc_add_real_nwchem_test(
+      nwchem-start-vectors
+      nwchem-start-vectors
+      "${nwchem_params_input_blocks_BIN}"
+      "${potential_config_structured_BIN}"
+      "${nwchem_params_structured_BIN}"
+    )
+
     add_executable(nwchem-rgpot-smoke tests/test_nwchem_rgpot_smoke.c)
     target_sources(nwchem-rgpot-smoke PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
     target_include_directories(nwchem-rgpot-smoke PRIVATE

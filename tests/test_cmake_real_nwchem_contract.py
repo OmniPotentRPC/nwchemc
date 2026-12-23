@@ -285,6 +285,8 @@ class CMakeRealNWChemContractTest(unittest.TestCase):
             [
                 "nwchem-config-parity",
                 "tests/test_nwchem_config_parity.c",
+                "nwchem-start-vectors",
+                "tests/test_nwchem_start_vectors.c",
                 "nwchem-rgpot-smoke",
                 "tests/test_nwchem_rgpot_smoke.c",
                 "force_input_h2_ev.capnp.txt",

@@ -1174,6 +1174,25 @@ if get_option('with_tests')
       env: nwchem_test_mpi_env,
       is_parallel: false,
     )
+    nwchem_start_vectors_test = executable(
+      'test_nwchem_start_vectors',
+      'tests/test_nwchem_start_vectors.c',
+      include_directories: inc,
+      dependencies: [math_dep, cmocka_dep, nwchemc_dep],
+      c_args: common_c_args + [
+        '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
+        '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
+      ],
+    )
+    test(
+      'nwchem-start-vectors',
+      nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_start_vectors_test,
+      args: nwchem_test_mpi_ranks > 1
+        ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_start_vectors_test, nwchem_input_blocks_params_bin, potential_config_structured_bin, nwchem_structured_params_bin]
+        : [nwchem_input_blocks_params_bin, potential_config_structured_bin, nwchem_structured_params_bin],
+      env: nwchem_test_mpi_env,
+      is_parallel: false,
+    )
     nwchem_rgpot_smoke_test = executable(
       'test_nwchem_rgpot_smoke',
       'tests/test_nwchem_rgpot_smoke.c',
