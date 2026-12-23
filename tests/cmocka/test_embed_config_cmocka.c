@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../engine_path_params.h"
+
 
 /* Real Fortran apply_params / getters via nwchemc_apply_f (capnp-fortran). */
 extern int nwchemc_embed_get_scf_direct(int *has_options, int *maxiter,
@@ -640,51 +642,6 @@ static unsigned char *wrap_params_in_config(const unsigned char *params_bytes,
 
   capn_free(&config_arena);
   nwchemc_params_release(&source_arena);
-  return buffer;
-}
-
-static capn_text test_text_from_cstr(const char *s) {
-  capn_text text;
-  text.len = s ? (int)strlen(s) : 0;
-  text.str = s ? s : "";
-  text.seg = NULL;
-  return text;
-}
-
-static unsigned char *make_params_with_engine_path(const char *engine_path,
-                                                   size_t *params_size) {
-  struct capn arena;
-  capn_init_malloc(&arena);
-  capn_ptr root = capn_root(&arena);
-  assert_int_not_equal(root.type, CAPN_NULL);
-  NWChemParams_ptr params = new_NWChemParams(root.seg);
-  assert_int_not_equal(params.p.type, CAPN_NULL);
-
-  struct NWChemParams view;
-  memset(&view, 0, sizeof(view));
-  view.basis = test_text_from_cstr("sto-3g");
-  view.theory = test_text_from_cstr("scf");
-  view.scfType = test_text_from_cstr("rhf");
-  view.multiplicity = 1;
-  view.enginePath = test_text_from_cstr(engine_path);
-  view.task = test_text_from_cstr("gradient");
-  write_NWChemParams(&view, params);
-  assert_int_equal(capn_setp(root, 0, params.p), 0);
-
-  size_t capacity = 4096u;
-  unsigned char *buffer = NULL;
-  int written = -1;
-  for (int attempt = 0; attempt < 6 && written < 0; ++attempt) {
-    unsigned char *next = (unsigned char *)realloc(buffer, capacity);
-    assert_non_null(next);
-    buffer = next;
-    written = capn_write_mem(&arena, buffer, capacity, 0);
-    capacity *= 2u;
-  }
-  assert_true(written > 0);
-  *params_size = (size_t)written;
-
-  capn_free(&arena);
   return buffer;
 }
 
@@ -3130,7 +3087,37 @@ static void test_common_overlay_rejects_unlowered_fields(void **state) {
   assert_int_not_equal(nwchemc_configure(config, config_size), 0);
   assert_non_null(strstr(nwchemc_last_error(), "vanDerWaalsMethod"));
   assert_int_equal(g_set_config_calls, 0);
+
+  /* A session also needs the nwchem arm, which this message leaves out. */
+  const char reason[] = "PotentialConfig holds no NWChem parameters";
+  assert_null(nwchemc_session_create_from_config(config, config_size));
+  assert_string_equal(nwchemc_last_error(), reason);
+  const double positions_ang[3] = {0.0, 0.0, 0.0};
+  const int atomic_numbers[1] = {2};
+  NWChemCResult status = nwchemc_energy_from_config(
+      1, positions_ang, atomic_numbers, config, config_size);
+  assert_int_equal(status.ok, 0);
+  assert_string_equal(status.message, reason);
   free(config);
+}
+
+static void test_failed_session_setup_states_its_reason(void **state) {
+  (void)state;
+  reset_embed_captures();
+  assert_null(nwchemc_session_create(NULL, 0));
+  assert_string_equal(nwchemc_last_error(), "invalid session params arguments");
+  const unsigned char no_message[8] = {0};
+  assert_null(nwchemc_session_create_from_config(no_message, 3));
+  assert_string_equal(nwchemc_last_error(), "PotentialConfig parse failed");
+
+  size_t message_size = 0;
+  unsigned char *message = read_file(g_config_options_path, &message_size);
+  assert_non_null(message);
+  NWChemCSession *session = nwchemc_session_create(message, message_size);
+  assert_non_null(session);
+  assert_string_equal(nwchemc_last_error(), "");
+  nwchemc_session_destroy(session);
+  free(message);
 }
 
 static void test_configure_accepts_potential_config_nwchem(void **state) {
@@ -3163,16 +3150,19 @@ static void test_configure_accepts_potential_config_nwchem(void **state) {
   free(message);
 }
 
+/* This program holds nwchemc itself, so no path leads to the engine in use.
+ * tests/test_engine_path.c covers a host that opens the library. */
 static void test_engine_path_is_rejected_before_embed_config(void **state) {
   (void)state;
   reset_embed_captures();
+  const char engine[] = "/opt/other/libnwchem_engine.so";
   size_t message_size = 0;
-  unsigned char *message =
-      make_params_with_engine_path("/tmp/libnwchem_engine.so", &message_size);
+  unsigned char *message = make_params_with_engine_path(engine, &message_size);
   assert_non_null(message);
 
   assert_int_equal(nwchemc_set_params(message, message_size), -1);
-  assert_int_equal(g_set_config_calls, 0);
+  assert_non_null(strstr(nwchemc_last_error(), engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
 
   const double positions_ang[3] = {0.0, 0.0, 0.0};
   const int atomic_numbers[1] = {1};
@@ -3180,18 +3170,98 @@ static void test_engine_path_is_rejected_before_embed_config(void **state) {
   NWChemCResult status = nwchemc_energy_gradient(
       1, positions_ang, atomic_numbers, message, message_size, grad);
   assert_int_equal(status.ok, 0);
-  assert_int_equal(g_set_config_calls, 0);
+  assert_non_null(strstr(status.message, engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
+  assert_null(nwchemc_session_create(message, message_size));
+  assert_non_null(strstr(nwchemc_last_error(), engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
 
   size_t config_size = 0;
   unsigned char *config = wrap_params_in_config(message, message_size,
                                                 &config_size);
   assert_non_null(config);
   assert_int_equal(nwchemc_configure(config, config_size), -1);
-  assert_int_equal(g_set_config_calls, 0);
+  assert_non_null(strstr(nwchemc_last_error(), engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
   assert_null(nwchemc_session_create_from_config(config, config_size));
-  assert_int_equal(g_set_config_calls, 0);
+  assert_non_null(strstr(nwchemc_last_error(), engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
 
   free(config);
+  free(message);
+
+  /* The next accepted configuration takes the reason away. */
+  message = make_params_with_engine_path("", &message_size);
+  assert_int_equal(nwchemc_set_params(message, message_size), 0);
+  assert_string_equal(nwchemc_last_error(), "");
+  assert_int_equal(g_reset_rtdb_calls, 1);
+  free(message);
+}
+
+/* 2000 point charges make about 130000 characters. */
+static void test_long_input_text_reaches_the_embed_layer(void **state) {
+  (void)state;
+  enum { N_CHARGES = 2000 };
+  double(*charges)[4] = malloc(N_CHARGES * sizeof(*charges));
+  assert_non_null(charges);
+  for (int i = 0; i < N_CHARGES; ++i) {
+    charges[i][0] = (i + 1) / 3.0;
+    charges[i][1] = -(i + 1) / 7.0;
+    charges[i][2] = (i + 1) / 11.0;
+    charges[i][3] = (i % 2 ? -1.0 : 1.0) / 3.0;
+  }
+  const struct test_params params = {.basis = "sto-3g",
+                                     .theory = "scf",
+                                     .scf_type = "rhf",
+                                     .task = "gradient",
+                                     .n_charges = N_CHARGES,
+                                     .charges = charges};
+  size_t message_size = 0;
+  unsigned char *message = make_params_message(&params, &message_size);
+  reset_embed_captures();
+  assert_int_equal(nwchemc_set_params(message, message_size), 0);
+  free(message);
+
+  const int capacity = 100 * N_CHARGES;
+  char *text = malloc((size_t)capacity);
+  assert_non_null(text);
+  assert_int_equal(nwchemc_embed_get_input_blocks(text, capacity), 0);
+  const char head[] = "bq units angstroms\n";
+  assert_int_equal(strncmp(text, head, strlen(head)), 0);
+  const char *cursor = text + strlen(head);
+  for (int i = 0; i < N_CHARGES; ++i) {
+    for (int k = 0; k < 4; ++k) {
+      char *end = NULL;
+      const double value = strtod(cursor, &end);
+      assert_true(end != cursor);
+      /* Half a unit in the fifteenth digit. */
+      assert_true(fabs(value - charges[i][k]) <= 5e-15 * fabs(charges[i][k]));
+      cursor = end;
+    }
+    assert_int_equal(*cursor, '\n');
+    ++cursor;
+  }
+  assert_string_equal(cursor, "end");
+  free(text);
+  free(charges);
+}
+
+static void test_a_stanza_that_is_too_long_states_a_reason(void **state) {
+  (void)state;
+  char title[5001];
+  memset(title, 'x', sizeof(title) - 1);
+  title[sizeof(title) - 1] = '\0';
+  const struct test_params params = {.basis = "sto-3g",
+                                     .theory = "scf",
+                                     .scf_type = "rhf",
+                                     .task = "gradient",
+                                     .dplot_title = title};
+  size_t message_size = 0;
+  unsigned char *message = make_params_message(&params, &message_size);
+  reset_embed_captures();
+  assert_int_equal(nwchemc_set_params(message, message_size), -1);
+  assert_non_null(strstr(nwchemc_last_error(), "input text"));
+  assert_int_equal(g_reset_rtdb_calls, 0);
   free(message);
 }
 
@@ -4168,6 +4238,63 @@ static void test_session_reapplies_after_one_shot_config(void **state) {
   /* g_set_config_calls (apply path does not use mock set_config) */
 
   nwchemc_session_destroy(session);
+  free(message);
+}
+
+static void test_energy_gradient_applies_its_message_after_another_one(
+    void **state) {
+  (void)state;
+  size_t size = 0;
+  size_t other_size = 0;
+  unsigned char *message = read_file(g_params_path, &size);
+  unsigned char *other = make_params_with_engine_path("", &other_size);
+  assert_non_null(message);
+  assert_non_null(other);
+  const double positions[3] = {0.0, 0.0, 0.0};
+  const int atomic_numbers[1] = {1};
+  double gradient[3] = {0.0, 0.0, 0.0};
+
+  assert_int_equal(nwchemc_set_params(other, other_size), 0);
+  reset_embed_captures();
+  /* A message is applied once for equal calls in a row. */
+  for (int call = 0; call < 2; ++call) {
+    assert_int_equal(nwchemc_energy_gradient(1, positions, atomic_numbers,
+                                             message, size, gradient)
+                         .ok,
+                     1);
+    assert_int_equal(g_reset_rtdb_calls, 1);
+  }
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "dft");
+
+  /* The energy call and the session apply another one. */
+  assert_int_equal(
+      nwchemc_energy(1, positions, atomic_numbers, other, other_size).ok, 1);
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "scf");
+  assert_int_equal(nwchemc_energy_gradient(1, positions, atomic_numbers,
+                                           message, size, gradient)
+                       .ok,
+                   1);
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "dft");
+
+  NWChemCSession *session = nwchemc_session_create(other, other_size);
+  assert_non_null(session);
+  assert_int_equal(nwchemc_set_params(message, size), 0);
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "dft");
+
+  /* The session applies its own again. */
+  assert_int_equal(nwchemc_session_energy_gradient(session, 1, positions,
+                                                   atomic_numbers, gradient)
+                       .ok,
+                   1);
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "scf");
+
+  nwchemc_session_destroy(session);
+  free(other);
   free(message);
 }
 
@@ -7625,6 +7752,9 @@ int main(int argc, char **argv) {
       cmocka_unit_test(test_common_overlay_lowers_before_native),
       cmocka_unit_test(test_common_overlay_planewave_kmesh_and_cutoff),
       cmocka_unit_test(test_common_overlay_rejects_unlowered_fields),
+      cmocka_unit_test(test_failed_session_setup_states_its_reason),
+      cmocka_unit_test(test_long_input_text_reaches_the_embed_layer),
+      cmocka_unit_test(test_a_stanza_that_is_too_long_states_a_reason),
       cmocka_unit_test(test_configure_accepts_potential_config_nwchem),
       cmocka_unit_test(test_engine_path_is_rejected_before_embed_config),
       cmocka_unit_test(test_session_create_from_config_applies_nwchem),
@@ -7669,6 +7799,8 @@ int main(int argc, char **argv) {
           test_embed_config_promotes_brillouin_monkhorst_default),
       cmocka_unit_test(test_session_reuses_config_across_geometry_steps),
       cmocka_unit_test(test_session_reapplies_after_one_shot_config),
+      cmocka_unit_test(
+          test_energy_gradient_applies_its_message_after_another_one),
       cmocka_unit_test(test_session_set_params_replaces_before_topology),
       cmocka_unit_test(test_session_rejects_param_replacement_after_topology),
       cmocka_unit_test(test_session_calculate_forces_accepts_force_input_steps),

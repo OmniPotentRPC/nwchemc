@@ -1,6 +1,6 @@
 # Classic CCSD(T) embed patches for linked NWChem
 
-Apply to the NWChem tree used as `nwchem_root` (rg.terra: rgpot/third_party/nwchem)
+Apply to the NWChem tree used as `nwchem_root`
 before linking embed consumers, then rebuild `libmoints.a` / `libccsd.a` objects:
 
 - `moints_aux2_classic_ccsdt.patch` — guard empty `ga_distribution` on `g_exch` in `moints_Ktrf34`

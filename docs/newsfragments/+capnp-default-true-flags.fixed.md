@@ -1,0 +1,1 @@
+The vendored Cap'n Proto C generator reads a `Bool` whose schema default is true from its bit. Before, the generated reader returned true for `PotentialResult.forcesValid`, `embedMdPropsSkipped`, and seven more fields whatever the message said.

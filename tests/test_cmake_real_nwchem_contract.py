@@ -285,8 +285,12 @@ class CMakeRealNWChemContractTest(unittest.TestCase):
             [
                 "nwchem-config-parity",
                 "tests/test_nwchem_config_parity.c",
+                "nwchem-start-vectors",
+                "tests/test_nwchem_start_vectors.c",
                 "nwchem-rgpot-smoke",
                 "tests/test_nwchem_rgpot_smoke.c",
+                "nwchem-derivatives",
+                "tests/test_nwchem_derivatives.c",
                 "force_input_h2_ev.capnp.txt",
                 "force_input_h2_bohr_ev.capnp.txt",
                 "nwchem-hessian",
@@ -407,6 +411,17 @@ class CMakeRealNWChemContractTest(unittest.TestCase):
                 "capnp_c_runtime",
             ],
         )
+
+    def test_whole_archive_items_name_their_targets_for_the_export(self):
+        # install(EXPORT) puts the namespace on $<TARGET_NAME:...> only. A bare
+        # target name inside LINK_LIBRARY is exported as it is, and a consumer
+        # of the installed package then links -lnwchemc_legacy.
+        items = re.findall(
+            r"\$<LINK_LIBRARY:WHOLE_ARCHIVE,([^\s\"]+)>", self.text
+        )
+        self.assertTrue(items)
+        for item in items:
+            self.assertRegex(item, r"^\$<TARGET_NAME:\w+>$")
 
 
 if __name__ == "__main__":

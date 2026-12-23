@@ -10,8 +10,6 @@ static const double NWCHEMC_BOHR_TO_ANGSTROM = 0.529177210903;
 static const double NWCHEMC_HARTREE_TO_EV = 27.211386245988;
 static const double NWCHEMC_HARTREE_TO_J = 4.359744722206048e-18;
 static const double NWCHEMC_AVOGADRO = 6.02214076e23;
-/* Includes append-only OpenCPMD fields @19–@27 (components/charge/MD flags). */
-static const size_t NWCHEMC_POTENTIAL_RESULT_BASE_SIZE = 208u;
 
 static const capn_text empty_text = {0, "", 0};
 
@@ -505,16 +503,16 @@ static int render_dft_stanza(NWChemDftStanza_ptr ptr, char *dst,
                         disp.vdw > 0 ? disp.vdw : 3) != 0)
         return -1;
       if (disp.s6 > 0.0 &&
-          append_format(block, sizeof(block), " s6 %g", disp.s6) != 0)
+          append_format(block, sizeof(block), " s6 %.15g", disp.s6) != 0)
         return -1;
       if (disp.s8 > 0.0 &&
-          append_format(block, sizeof(block), " s8 %g", disp.s8) != 0)
+          append_format(block, sizeof(block), " s8 %.15g", disp.s8) != 0)
         return -1;
       if (disp.sr6 > 0.0 &&
-          append_format(block, sizeof(block), " sr6 %g", disp.sr6) != 0)
+          append_format(block, sizeof(block), " sr6 %.15g", disp.sr6) != 0)
         return -1;
       if (disp.alpha > 0.0 &&
-          append_format(block, sizeof(block), " alpha %g", disp.alpha) != 0)
+          append_format(block, sizeof(block), " alpha %.15g", disp.alpha) != 0)
         return -1;
       if (append_format(block, sizeof(block), "\n") != 0)
         return -1;
@@ -536,7 +534,7 @@ static int render_dft_stanza(NWChemDftStanza_ptr ptr, char *dst,
           append_format(block, sizeof(block), " %d %d", entry.secondAtomStart,
                         entry.secondAtomEnd) != 0)
         return -1;
-      if (append_format(block, sizeof(block), " %s %g",
+      if (append_format(block, sizeof(block), " %s %.15g",
                         entry.kind == NWChemCdftConstraint_Kind_spin
                             ? "spin"
                             : "charge",
@@ -545,7 +543,7 @@ static int render_dft_stanza(NWChemDftStanza_ptr ptr, char *dst,
       /* convergence/pop parse as trailing directives; emit on the last line. */
       if (i == ncon - 1) {
         if (cdft.convergence > 0.0 &&
-            append_format(block, sizeof(block), " convergence %g",
+            append_format(block, sizeof(block), " convergence %.15g",
                           cdft.convergence) != 0)
           return -1;
         if (cdft.population != NWChemCdftSpec_Population_unspecified) {
@@ -596,17 +594,17 @@ static int render_neb_stanza(NWChemNebStanza_ptr ptr, char *dst,
       append_format(block, sizeof(block), "  nbeads %d\n", neb.nbeads) != 0)
     return -1;
   if (neb.kbeads > 0.0 &&
-      append_format(block, sizeof(block), "  kbeads %g\n", neb.kbeads) != 0)
+      append_format(block, sizeof(block), "  kbeads %.15g\n", neb.kbeads) != 0)
     return -1;
   if (neb.maxiter > 0 &&
       append_format(block, sizeof(block), "  maxiter %d\n", neb.maxiter) != 0)
     return -1;
   if (neb.stepsize > 0.0 &&
-      append_format(block, sizeof(block), "  stepsize %g\n", neb.stepsize) !=
+      append_format(block, sizeof(block), "  stepsize %.15g\n", neb.stepsize) !=
           0)
     return -1;
   if (neb.trust > 0.0 &&
-      append_format(block, sizeof(block), "  trust %g\n", neb.trust) != 0)
+      append_format(block, sizeof(block), "  trust %.15g\n", neb.trust) != 0)
     return -1;
   if (neb.nhist > 0 &&
       append_format(block, sizeof(block), "  nhist %d\n", neb.nhist) != 0)
@@ -627,16 +625,16 @@ static int render_neb_stanza(NWChemNebStanza_ptr ptr, char *dst,
       return -1;
   }
   if (neb.gmax > 0.0 &&
-      append_format(block, sizeof(block), "  gmax %g\n", neb.gmax) != 0)
+      append_format(block, sizeof(block), "  gmax %.15g\n", neb.gmax) != 0)
     return -1;
   if (neb.grms > 0.0 &&
-      append_format(block, sizeof(block), "  grms %g\n", neb.grms) != 0)
+      append_format(block, sizeof(block), "  grms %.15g\n", neb.grms) != 0)
     return -1;
   if (neb.xmax > 0.0 &&
-      append_format(block, sizeof(block), "  xmax %g\n", neb.xmax) != 0)
+      append_format(block, sizeof(block), "  xmax %.15g\n", neb.xmax) != 0)
     return -1;
   if (neb.xrms > 0.0 &&
-      append_format(block, sizeof(block), "  xrms %g\n", neb.xrms) != 0)
+      append_format(block, sizeof(block), "  xrms %.15g\n", neb.xrms) != 0)
     return -1;
   if (render_directives(neb.directives, block, sizeof(block), "  ") != 0 ||
       append_format(block, sizeof(block), "end") != 0)
@@ -674,11 +672,11 @@ static int render_string_stanza(NWChemStringStanza_ptr ptr, char *dst,
       append_format(block, sizeof(block), "  maxiter %d\n", str.maxiter) != 0)
     return -1;
   if (str.stepsize > 0.0 &&
-      append_format(block, sizeof(block), "  stepsize %g\n", str.stepsize) !=
+      append_format(block, sizeof(block), "  stepsize %.15g\n", str.stepsize) !=
           0)
     return -1;
   if (str.tol > 0.0 &&
-      append_format(block, sizeof(block), "  tol %g\n", str.tol) != 0)
+      append_format(block, sizeof(block), "  tol %.15g\n", str.tol) != 0)
     return -1;
   if (str.interpol > 0 &&
       append_format(block, sizeof(block), "  interpol %d\n", str.interpol) !=
@@ -789,7 +787,7 @@ static int render_gw_stanza(NWChemGwStanza_ptr ptr, char *dst,
       return -1;
   }
   if (gw.thresholdEv > 0.0 &&
-      append_format(block, sizeof(block), "  convergence %g ev\n",
+      append_format(block, sizeof(block), "  convergence %.15g ev\n",
                     gw.thresholdEv) != 0)
     return -1;
   if (gw.occAlpha > 0 || gw.virAlpha > 0) {
@@ -822,7 +820,7 @@ static int render_gw_stanza(NWChemGwStanza_ptr ptr, char *dst,
   if (gw.ncap && append_format(block, sizeof(block), "  ncap\n") != 0)
     return -1;
   if (gw.eta > 0.0 &&
-      append_format(block, sizeof(block), "  eta %g\n", gw.eta) != 0)
+      append_format(block, sizeof(block), "  eta %.15g\n", gw.eta) != 0)
     return -1;
   if (gw.rpa && append_format(block, sizeof(block), "  rpa\n") != 0)
     return -1;
@@ -867,7 +865,7 @@ static int render_etrans_stanza(NWChemEtransStanza_ptr ptr, char *dst,
       return -1;
   }
   if (et.tol2e > 0.0 &&
-      append_format(block, sizeof(block), "  tol2e %g\n", et.tol2e) != 0)
+      append_format(block, sizeof(block), "  tol2e %.15g\n", et.tol2e) != 0)
     return -1;
   if (et.fock == NWChemToggle_enabled &&
       append_format(block, sizeof(block), "  fock\n") != 0)
@@ -905,20 +903,20 @@ static int render_rism_stanza(NWChemRismStanza_ptr ptr, char *dst,
   if (append_format(block, sizeof(block), "rism\n") != 0)
     return -1;
   if (rism.permittivity > 0.0 &&
-      append_format(block, sizeof(block), "  permittivity %g\n",
+      append_format(block, sizeof(block), "  permittivity %.15g\n",
                     rism.permittivity) != 0)
     return -1;
   if (rism.tau > 0.0 &&
-      append_format(block, sizeof(block), "  tau %g\n", rism.tau) != 0)
+      append_format(block, sizeof(block), "  tau %.15g\n", rism.tau) != 0)
     return -1;
   if (rism.temp > 0.0 &&
-      append_format(block, sizeof(block), "  temp %g\n", rism.temp) != 0)
+      append_format(block, sizeof(block), "  temp %.15g\n", rism.temp) != 0)
     return -1;
   if (rism.tol > 0.0 &&
-      append_format(block, sizeof(block), "  tol %g\n", rism.tol) != 0)
+      append_format(block, sizeof(block), "  tol %.15g\n", rism.tol) != 0)
     return -1;
   if (rism.lambda > 0.0 &&
-      append_format(block, sizeof(block), "  lambda %g\n", rism.lambda) != 0)
+      append_format(block, sizeof(block), "  lambda %.15g\n", rism.lambda) != 0)
     return -1;
   if (rism.diis > 0 &&
       append_format(block, sizeof(block), "  diis %d\n", rism.diis) != 0)
@@ -988,11 +986,11 @@ static int render_dimqm_stanza(NWChemDimQmStanza_ptr ptr, char *dst,
                     dim.algorithm) != 0)
     return -1;
   if (dim.tolerance > 0.0 &&
-      append_format(block, sizeof(block), "  tolerance %g\n",
+      append_format(block, sizeof(block), "  tolerance %.15g\n",
                     dim.tolerance) != 0)
     return -1;
   if (n_efield == 3 &&
-      append_format(block, sizeof(block), "  efield %g %g %g\n",
+      append_format(block, sizeof(block), "  efield %.15g %.15g %.15g\n",
                     capn_to_f64(capn_get64(efield, 0)),
                     capn_to_f64(capn_get64(efield, 1)),
                     capn_to_f64(capn_get64(efield, 2))) != 0)
@@ -1012,7 +1010,7 @@ static int render_dimqm_stanza(NWChemDimQmStanza_ptr ptr, char *dst,
       return -1;
     if (dim.screen != NWChemDimQmStanza_Screen_none &&
         dim.screenFactor > 0.0 &&
-        append_format(block, sizeof(block), " %g", dim.screenFactor) != 0)
+        append_format(block, sizeof(block), " %.15g", dim.screenFactor) != 0)
       return -1;
     if (append_format(block, sizeof(block), "\n") != 0)
       return -1;
@@ -1092,13 +1090,13 @@ static int render_metadynamics_stanza(NWChemMetadynamicsStanza_ptr ptr,
             return -1;
       }
       if (cv.n > 0.0 &&
-          append_format(block, sizeof(block), " n %g", cv.n) != 0)
+          append_format(block, sizeof(block), " n %.15g", cv.n) != 0)
         return -1;
       if (cv.m > 0.0 &&
-          append_format(block, sizeof(block), " m %g", cv.m) != 0)
+          append_format(block, sizeof(block), " m %.15g", cv.m) != 0)
         return -1;
       if (cv.r0 > 0.0 &&
-          append_format(block, sizeof(block), " r0 %g", cv.r0) != 0)
+          append_format(block, sizeof(block), " r0 %.15g", cv.r0) != 0)
         return -1;
     } else {
       const char *kind =
@@ -1114,13 +1112,13 @@ static int render_metadynamics_stanza(NWChemMetadynamicsStanza_ptr ptr,
           return -1;
     }
     if (cv.weight > 0.0 &&
-        append_format(block, sizeof(block), " w %g", cv.weight) != 0)
+        append_format(block, sizeof(block), " w %.15g", cv.weight) != 0)
       return -1;
     if (cv.sigma > 0.0 &&
-        append_format(block, sizeof(block), " sigma %g", cv.sigma) != 0)
+        append_format(block, sizeof(block), " sigma %.15g", cv.sigma) != 0)
       return -1;
     if ((cv.rangeLow != 0.0 || cv.rangeHigh != 0.0) &&
-        append_format(block, sizeof(block), " range %g %g", cv.rangeLow,
+        append_format(block, sizeof(block), " range %.15g %.15g", cv.rangeLow,
                       cv.rangeHigh) != 0)
       return -1;
     if (cv.nrange > 0 &&
@@ -1133,7 +1131,7 @@ static int render_metadynamics_stanza(NWChemMetadynamicsStanza_ptr ptr,
       append_format(block, sizeof(block), "    tempered\n") != 0)
     return -1;
   if (meta.boundary > 0.0 &&
-      append_format(block, sizeof(block), "    boundary %g\n",
+      append_format(block, sizeof(block), "    boundary %.15g\n",
                     meta.boundary) != 0)
     return -1;
   if (meta.potentialFilename.len > 0) {
@@ -1228,7 +1226,7 @@ static int render_cell_optimize_stanza(NWChemCellOptimizeStanza_ptr ptr,
     if (append_format(block, sizeof(block), "    lattice_tolerances") != 0)
       return -1;
     for (int i = 0; i < ntols; ++i)
-      if (append_format(block, sizeof(block), " %g",
+      if (append_format(block, sizeof(block), " %.15g",
                         capn_to_f64(capn_get64(tols, i))) != 0)
         return -1;
     if (append_format(block, sizeof(block), "\n") != 0)
@@ -1266,7 +1264,7 @@ static int render_mepgs_stanza(NWChemMepgsStanza_ptr ptr, char *dst,
   if (append_format(block, sizeof(block), "mepgs\n") != 0)
     return -1;
   if (gs.stride > 0.0 &&
-      append_format(block, sizeof(block), "  stride %g\n", gs.stride) != 0)
+      append_format(block, sizeof(block), "  stride %.15g\n", gs.stride) != 0)
     return -1;
   if (gs.maxmep > 0 &&
       append_format(block, sizeof(block), "  maxmep %d\n", gs.maxmep) != 0)
@@ -1278,7 +1276,7 @@ static int render_mepgs_stanza(NWChemMepgsStanza_ptr ptr, char *dst,
       append_format(block, sizeof(block), "  inhess %d\n", gs.inhess) != 0)
     return -1;
   if (gs.evib > 0.0 &&
-      append_format(block, sizeof(block), "  evib %g\n", gs.evib) != 0)
+      append_format(block, sizeof(block), "  evib %.15g\n", gs.evib) != 0)
     return -1;
   if (gs.direction == NWChemMepgsStanza_Direction_forward &&
       append_format(block, sizeof(block), "  forward\n") != 0)
@@ -1287,10 +1285,10 @@ static int render_mepgs_stanza(NWChemMepgsStanza_ptr ptr, char *dst,
       append_format(block, sizeof(block), "  backward\n") != 0)
     return -1;
   if (gs.opttol > 0.0 &&
-      append_format(block, sizeof(block), "  opttol %g\n", gs.opttol) != 0)
+      append_format(block, sizeof(block), "  opttol %.15g\n", gs.opttol) != 0)
     return -1;
   if (gs.eprec > 0.0 &&
-      append_format(block, sizeof(block), "  eprec %g\n", gs.eprec) != 0)
+      append_format(block, sizeof(block), "  eprec %.15g\n", gs.eprec) != 0)
     return -1;
   if (gs.xyz && append_format(block, sizeof(block), "  xyz\n") != 0)
     return -1;
@@ -1327,13 +1325,13 @@ static int render_tropt_stanza(NWChemTroptStanza_ptr ptr, char *dst,
   if (append_format(block, sizeof(block), "tropt\n") != 0)
     return -1;
   if (tr.opttol > 0.0 &&
-      append_format(block, sizeof(block), "  opttol %g\n", tr.opttol) != 0)
+      append_format(block, sizeof(block), "  opttol %.15g\n", tr.opttol) != 0)
     return -1;
   if (tr.eprec > 0.0 &&
-      append_format(block, sizeof(block), "  eprec %g\n", tr.eprec) != 0)
+      append_format(block, sizeof(block), "  eprec %.15g\n", tr.eprec) != 0)
     return -1;
   if (tr.trust > 0.0 &&
-      append_format(block, sizeof(block), "  trust %g\n", tr.trust) != 0)
+      append_format(block, sizeof(block), "  trust %.15g\n", tr.trust) != 0)
     return -1;
   if (tr.maxiter > 0 &&
       append_format(block, sizeof(block), "  maxiter %d\n", tr.maxiter) != 0)
@@ -1375,16 +1373,16 @@ static int render_tropt_stanza(NWChemTroptStanza_ptr ptr, char *dst,
       return -1;
   }
   if (tr.gmax > 0.0 &&
-      append_format(block, sizeof(block), "  gmax %g\n", tr.gmax) != 0)
+      append_format(block, sizeof(block), "  gmax %.15g\n", tr.gmax) != 0)
     return -1;
   if (tr.grms > 0.0 &&
-      append_format(block, sizeof(block), "  grms %g\n", tr.grms) != 0)
+      append_format(block, sizeof(block), "  grms %.15g\n", tr.grms) != 0)
     return -1;
   if (tr.xmax > 0.0 &&
-      append_format(block, sizeof(block), "  xmax %g\n", tr.xmax) != 0)
+      append_format(block, sizeof(block), "  xmax %.15g\n", tr.xmax) != 0)
     return -1;
   if (tr.xrms > 0.0 &&
-      append_format(block, sizeof(block), "  xrms %g\n", tr.xrms) != 0)
+      append_format(block, sizeof(block), "  xrms %.15g\n", tr.xrms) != 0)
     return -1;
   if (tr.xyz && append_format(block, sizeof(block), "  xyz\n") != 0)
     return -1;
@@ -1416,7 +1414,7 @@ static int render_relativistic_stanza(NWChemRelativisticStanza_ptr ptr,
                       rel.spinOrbit ? "so" : "on") != 0)
       return -1;
     if (rel.cutoff > 0.0 &&
-        append_format(block, sizeof(block), "  zora:cutoff %g\n",
+        append_format(block, sizeof(block), "  zora:cutoff %.15g\n",
                       rel.cutoff) != 0)
       return -1;
     break;
@@ -1472,7 +1470,8 @@ static int render_cosmo_stanza(NWChemCosmoStanza_ptr ptr, char *dst,
   if (append_format(block, sizeof(block), "cosmo\n") != 0)
     return -1;
   if (cosmo.dielec > 0.0 &&
-      append_format(block, sizeof(block), "  dielec %g\n", cosmo.dielec) != 0)
+      append_format(block, sizeof(block), "  dielec %.15g\n", cosmo.dielec) !=
+          0)
     return -1;
   if (cosmo.solvent.len > 0) {
     if (append_format(block, sizeof(block), "  solvent ") != 0 ||
@@ -1481,7 +1480,7 @@ static int render_cosmo_stanza(NWChemCosmoStanza_ptr ptr, char *dst,
       return -1;
   }
   if (cosmo.rsolv > 0.0 &&
-      append_format(block, sizeof(block), "  rsolv %g\n", cosmo.rsolv) != 0)
+      append_format(block, sizeof(block), "  rsolv %.15g\n", cosmo.rsolv) != 0)
     return -1;
   if (cosmo.iscren != 0 &&
       append_format(block, sizeof(block), "  iscren %d\n", cosmo.iscren) != 0)
@@ -1496,7 +1495,7 @@ static int render_cosmo_stanza(NWChemCosmoStanza_ptr ptr, char *dst,
     if (append_format(block, sizeof(block), "  radius\n") != 0)
       return -1;
     for (int i = 0; i < nradii; ++i) {
-      if (append_format(block, sizeof(block), "    %g\n",
+      if (append_format(block, sizeof(block), "    %.15g\n",
                         capn_to_f64(capn_get64(cosmo_radii, i))) != 0)
         return -1;
     }
@@ -1536,16 +1535,16 @@ static int render_smd_stanza(NWChemSmdStanza_ptr ptr, char *dst,
       return -1;
   }
   if (smd.sola > 0.0 &&
-      append_format(block, sizeof(block), "  sola %g\n", smd.sola) != 0)
+      append_format(block, sizeof(block), "  sola %.15g\n", smd.sola) != 0)
     return -1;
   if (smd.solb > 0.0 &&
-      append_format(block, sizeof(block), "  solb %g\n", smd.solb) != 0)
+      append_format(block, sizeof(block), "  solb %.15g\n", smd.solb) != 0)
     return -1;
   if (smd.soln > 0.0 &&
-      append_format(block, sizeof(block), "  soln %g\n", smd.soln) != 0)
+      append_format(block, sizeof(block), "  soln %.15g\n", smd.soln) != 0)
     return -1;
   if (smd.solg > 0.0 &&
-      append_format(block, sizeof(block), "  solg %g\n", smd.solg) != 0)
+      append_format(block, sizeof(block), "  solg %.15g\n", smd.solg) != 0)
     return -1;
   if (render_directives(smd.directives, block, sizeof(block), "  ") != 0 ||
       append_format(block, sizeof(block), "end") != 0)
@@ -1609,7 +1608,7 @@ static int render_constraints_stanza(NWChemConstraintsStanza_ptr ptr,
         return -1;
     }
     if (entry.value != 0.0 &&
-        append_format(block, sizeof(block), " %g", entry.value) != 0)
+        append_format(block, sizeof(block), " %.15g", entry.value) != 0)
       return -1;
     if (append_format(block, sizeof(block), "\n") != 0)
       return -1;
@@ -1647,7 +1646,7 @@ static int render_vib_stanza(NWChemVibStanza_ptr ptr, char *dst,
     if (append_format(block, sizeof(block), "  temp %d", ntemps) != 0)
       return -1;
     for (int i = 0; i < ntemps; ++i) {
-      if (append_format(block, sizeof(block), " %g",
+      if (append_format(block, sizeof(block), " %.15g",
                         capn_to_f64(capn_get64(vib_temps, i))) != 0)
         return -1;
     }
@@ -1666,7 +1665,7 @@ static int render_vib_stanza(NWChemVibStanza_ptr ptr, char *dst,
   for (int i = 0; i < nmass; ++i) {
     struct NWChemIsotope iso;
     get_NWChemIsotope(&iso, vib.masses, i);
-    if (append_format(block, sizeof(block), "  mass %u %g\n",
+    if (append_format(block, sizeof(block), "  mass %u %.15g\n",
                       (unsigned)iso.atom, iso.mass) != 0)
       return -1;
   }
@@ -1681,8 +1680,6 @@ static int render_bq_stanza(NWChemBqStanza_ptr ptr, char *dst,
   if (ptr.p.type == CAPN_NULL)
     return 0;
   struct NWChemBqStanza bq;
-  char block[8192];
-  block[0] = '\0';
   read_NWChemBqStanza(&bq, ptr);
   int has_directives = directives_have_keywords(bq.directives);
   if (has_directives < 0)
@@ -1692,34 +1689,36 @@ static int render_bq_stanza(NWChemBqStanza_ptr ptr, char *dst,
     return -1;
   if (ncharges == 0 && bq.loadFile.len == 0 && !has_directives)
     return 0;
-  if (append_format(block, sizeof(block), "bq") != 0)
+  /* A list of charges can be long, so this stanza has no buffer of its own. */
+  if (append_block(dst, dst_size, "bq") != 0)
     return -1;
   if (bq.units.len > 0) {
-    if (append_format(block, sizeof(block), " units ") != 0 ||
-        append_text(block, sizeof(block), bq.units) != 0)
+    if (append_format(dst, dst_size, " units ") != 0 ||
+        append_text(dst, dst_size, bq.units) != 0)
       return -1;
   }
-  if (append_format(block, sizeof(block), "\n") != 0)
+  if (append_format(dst, dst_size, "\n") != 0)
     return -1;
-  if (bq.forces && append_format(block, sizeof(block), "  force\n") != 0)
+  if (bq.forces && append_format(dst, dst_size, "  force\n") != 0)
     return -1;
+  char *line = dst + strlen(dst);
   for (int i = 0; i < ncharges; ++i) {
     struct NWChemBqCharge q;
     get_NWChemBqCharge(&q, bq.charges, i);
-    if (append_format(block, sizeof(block), "  %g %g %g %g\n", q.x, q.y, q.z,
-                      q.q) != 0)
+    if (append_format(line, dst_size - (size_t)(line - dst),
+                      "  %.15g %.15g %.15g %.15g\n", q.x, q.y, q.z, q.q) != 0)
       return -1;
+    line += strlen(line);
   }
   if (bq.loadFile.len > 0) {
-    if (append_format(block, sizeof(block), "  load ") != 0 ||
-        append_text(block, sizeof(block), bq.loadFile) != 0 ||
-        append_format(block, sizeof(block), "\n") != 0)
+    if (append_format(dst, dst_size, "  load ") != 0 ||
+        append_text(dst, dst_size, bq.loadFile) != 0 ||
+        append_format(dst, dst_size, "\n") != 0)
       return -1;
   }
-  if (render_directives(bq.directives, block, sizeof(block), "  ") != 0 ||
-      append_format(block, sizeof(block), "end") != 0)
+  if (render_directives(bq.directives, dst, dst_size, "  ") != 0)
     return -1;
-  return append_block(dst, dst_size, block);
+  return append_format(dst, dst_size, "end");
 }
 
 static int render_dplot_stanza(NWChemDplotStanza_ptr ptr, char *dst,
@@ -1770,7 +1769,7 @@ static int render_dplot_stanza(NWChemDplotStanza_ptr ptr, char *dst,
     if (append_format(block, sizeof(block), "  limitxyz") != 0)
       return -1;
     for (int i = 0; i < nlimits; ++i) {
-      if (append_format(block, sizeof(block), " %g",
+      if (append_format(block, sizeof(block), " %.15g",
                         capn_to_f64(capn_get64(limits, i))) != 0)
         return -1;
     }
@@ -1828,14 +1827,15 @@ static int render_esp_stanza(NWChemEspStanza_ptr ptr, char *dst,
       append_format(block, sizeof(block), "  recalculate\n") != 0)
     return -1;
   if (esp.rangeFactor > 0.0 &&
-      append_format(block, sizeof(block), "  range %g\n",
+      append_format(block, sizeof(block), "  range %.15g\n",
                     esp.rangeFactor) != 0)
     return -1;
   if (esp.probe > 0.0 &&
-      append_format(block, sizeof(block), "  probe %g\n", esp.probe) != 0)
+      append_format(block, sizeof(block), "  probe %.15g\n", esp.probe) != 0)
     return -1;
   if (esp.spacing > 0.0 &&
-      append_format(block, sizeof(block), "  spacing %g\n", esp.spacing) != 0)
+      append_format(block, sizeof(block), "  spacing %.15g\n", esp.spacing) !=
+          0)
     return -1;
   if (esp.restrain) {
     if (append_format(block, sizeof(block), "  restrain%s\n",
@@ -1872,10 +1872,10 @@ static int render_qmd_stanza(NWChemQmdStanza_ptr ptr, char *dst,
                     qmd.nstepNucl) != 0)
     return -1;
   if (qmd.dtNucl > 0.0 &&
-      append_format(block, sizeof(block), "  dt_nucl %g\n", qmd.dtNucl) != 0)
+      append_format(block, sizeof(block), "  dt_nucl %.15g\n", qmd.dtNucl) != 0)
     return -1;
   if (qmd.targTemp > 0.0 &&
-      append_format(block, sizeof(block), "  targ_temp %g\n",
+      append_format(block, sizeof(block), "  targ_temp %.15g\n",
                     qmd.targTemp) != 0)
     return -1;
   if (qmd.thermostat.len > 0) {
@@ -1883,7 +1883,7 @@ static int render_qmd_stanza(NWChemQmdStanza_ptr ptr, char *dst,
         append_text(block, sizeof(block), qmd.thermostat) != 0)
       return -1;
     if (qmd.thermostatParameter > 0.0 &&
-        append_format(block, sizeof(block), " %g",
+        append_format(block, sizeof(block), " %.15g",
                       qmd.thermostatParameter) != 0)
       return -1;
     if (append_format(block, sizeof(block), "\n") != 0)
@@ -1934,16 +1934,16 @@ static int render_raman_stanza(NWChemRamanStanza_ptr ptr, char *dst,
       append_format(block, sizeof(block), "  dynamic\n") != 0)
     return -1;
   if (raman.low > 0.0 &&
-      append_format(block, sizeof(block), "  low %g\n", raman.low) != 0)
+      append_format(block, sizeof(block), "  low %.15g\n", raman.low) != 0)
     return -1;
   if (raman.high > 0.0 &&
-      append_format(block, sizeof(block), "  high %g\n", raman.high) != 0)
+      append_format(block, sizeof(block), "  high %.15g\n", raman.high) != 0)
     return -1;
   if (raman.steps > 0 &&
       append_format(block, sizeof(block), "  steps %d\n", raman.steps) != 0)
     return -1;
   if (raman.fieldFrequency > 0.0 &&
-      append_format(block, sizeof(block), "  frequency %g\n",
+      append_format(block, sizeof(block), "  frequency %.15g\n",
                     raman.fieldFrequency) != 0)
     return -1;
   if (render_directives(raman.directives, block, sizeof(block), "  ") != 0 ||
@@ -1969,12 +1969,12 @@ static int render_fon_stanza(NWChemFonStanza_ptr ptr, char *dst,
     return 0;
   /* fon rides inside the dft block in NWChem decks. */
   if (append_format(block, sizeof(block), "dft\n  fon %s partial %d "
-                                          "electrons %g filled %d",
+                                          "electrons %.15g filled %d",
                     fon.alphaOnly ? "alpha" : "both", fon.partial,
                     fon.electrons, fon.filled) != 0)
     return -1;
   if (fon.temperature > 0.0 &&
-      append_format(block, sizeof(block), " temperature %g",
+      append_format(block, sizeof(block), " temperature %.15g",
                     fon.temperature) != 0)
     return -1;
   if (append_format(block, sizeof(block), "\n") != 0)
@@ -4000,7 +4000,7 @@ static int render_tddft_stanza(NWChemTddftStanza_ptr ptr, char *dst,
       append_format(block, sizeof(block), "  transden\n") != 0)
     return -1;
   if (include_direct_promoted && tddft.ewinHigh > 0.0 &&
-      append_format(block, sizeof(block), "  ewin %g %g\n", tddft.ewinLow,
+      append_format(block, sizeof(block), "  ewin %.15g %.15g\n", tddft.ewinLow,
                     tddft.ewinHigh) != 0)
     return -1;
   if (include_direct_promoted && n_grad_roots > 0) {
@@ -9523,62 +9523,72 @@ int nwchemc_force_input_position_result_factors(ForceInput_ptr force_input,
   return 0;
 }
 
-size_t nwchemc_potential_result_flat_size(size_t force_count) {
-  if (force_count > (SIZE_MAX - NWCHEMC_POTENTIAL_RESULT_BASE_SIZE) / 8u)
+/* Segment sizes are int in the runtime, which adds its own header to them and
+ * rounds up to a page. */
+static const size_t NWCHEMC_MAX_RESULT_SIZE = (size_t)INT_MAX - 8192u;
+
+/* Bytes of a flat PotentialResult without lists: the segment table, the root
+ * pointer and the struct. The generated constructor states the size of the
+ * struct, so a schema with more fields changes it here too. */
+static size_t potential_result_base_size(void) {
+  struct capn arena;
+  capn_init_malloc(&arena);
+  PotentialResult_ptr result = new_PotentialResult(capn_root(&arena).seg);
+  size_t size = 0;
+  if (result.p.type == CAPN_STRUCT)
+    size = 16u + (size_t)result.p.datasz + 8u * (size_t)result.p.ptrs;
+  capn_free(&arena);
+  return size;
+}
+
+/* Bytes of a flat PotentialResult whose lists hold value_count Float64
+ * together, or 0 when no message can hold them. */
+static size_t potential_result_size(size_t value_count) {
+  size_t base = potential_result_base_size();
+  if (base == 0 || value_count > (NWCHEMC_MAX_RESULT_SIZE - base) / 8u)
     return 0;
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + force_count * 8u;
+  return base + value_count * 8u;
+}
+
+size_t nwchemc_potential_result_flat_size(size_t force_count) {
+  return potential_result_size(force_count);
 }
 
 size_t nwchemc_gradient_result_flat_size(size_t gradient_count) {
-  if (gradient_count > (SIZE_MAX - NWCHEMC_POTENTIAL_RESULT_BASE_SIZE) / 8u)
-    return 0;
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + gradient_count * 8u;
+  return potential_result_size(gradient_count);
 }
 
 size_t nwchemc_hessian_result_flat_size(size_t hessian_count) {
-  if (hessian_count > (SIZE_MAX - NWCHEMC_POTENTIAL_RESULT_BASE_SIZE) / 8u)
-    return 0;
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + hessian_count * 8u;
+  return potential_result_size(hessian_count);
 }
 
 size_t nwchemc_dipole_result_flat_size(void) {
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + 3u * 8u;
+  return potential_result_size(3u);
 }
 
 size_t nwchemc_quadrupole_result_flat_size(void) {
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + 6u * 8u;
+  return potential_result_size(6u);
 }
 
 size_t nwchemc_stress_result_flat_size(void) {
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + 9u * 8u;
+  return potential_result_size(9u);
 }
 
 size_t nwchemc_polarizability_result_flat_size(void) {
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + 12u * 8u;
+  return potential_result_size(12u);
 }
 
 size_t nwchemc_optimize_result_flat_size(size_t position_count) {
-  if (position_count >
-      (SIZE_MAX - NWCHEMC_POTENTIAL_RESULT_BASE_SIZE) / 8u)
-    return 0;
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + position_count * 8u;
+  return potential_result_size(position_count);
 }
 
 size_t nwchemc_frequencies_result_flat_size(size_t frequency_count) {
-  size_t required = NWCHEMC_POTENTIAL_RESULT_BASE_SIZE;
-  if (frequency_count > (size_t)INT_MAX)
+  /* Four lists of frequency_count values and the square normal-mode matrix. */
+  if (frequency_count > 0 &&
+      frequency_count > (size_t)INT_MAX / frequency_count)
     return 0;
-  if (frequency_count > (SIZE_MAX - required) / 32u)
-    return 0;
-  required += frequency_count * 32u;
-  if (frequency_count > 0 && frequency_count > SIZE_MAX / frequency_count)
-    return 0;
-  size_t normal_mode_count = frequency_count * frequency_count;
-  if (normal_mode_count > (size_t)INT_MAX)
-    return 0;
-  if (normal_mode_count > (SIZE_MAX - required) / 8u)
-    return 0;
-  return required + normal_mode_count * 8u;
+  return potential_result_size(4u * frequency_count +
+                               frequency_count * frequency_count);
 }
 
 static int nwchemc_potential_result_write_lists(
@@ -9624,52 +9634,34 @@ static int nwchemc_potential_result_write_lists(
       (projected_intensity_count > 0 && !projected_intensities))
     return -1;
 
-  size_t required = NWCHEMC_POTENTIAL_RESULT_BASE_SIZE;
-  if (force_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += force_count * 8u;
-  if (gradient_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += gradient_count * 8u;
-  if (hessian_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += hessian_count * 8u;
-  if (dipole_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += dipole_count * 8u;
-  if (quadrupole_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += quadrupole_count * 8u;
-  if (stress_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += stress_count * 8u;
-  if (polarizability_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += polarizability_count * 8u;
-  if (position_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += position_count * 8u;
-  if (frequency_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += frequency_count * 8u;
-  if (intensity_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += intensity_count * 8u;
-  if (normal_mode_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += normal_mode_count * 8u;
-  if (projected_frequency_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += projected_frequency_count * 8u;
-  if (projected_intensity_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += projected_intensity_count * 8u;
+  const size_t list_counts[] = {
+      force_count,         gradient_count,
+      hessian_count,       dipole_count,
+      quadrupole_count,    stress_count,
+      polarizability_count, position_count,
+      frequency_count,     intensity_count,
+      normal_mode_count,   projected_frequency_count,
+      projected_intensity_count};
+  size_t value_count = 0;
+  for (size_t i = 0; i < sizeof(list_counts) / sizeof(list_counts[0]); ++i) {
+    if (list_counts[i] > SIZE_MAX - value_count)
+      return -1;
+    value_count += list_counts[i];
+  }
+  size_t required = potential_result_size(value_count);
   *potential_result_size_bytes = required;
   if (required == 0 || potential_result_capacity_bytes < required)
     return -1;
 
+  /* One segment takes the whole message. A list in a second segment would add
+   * a segment table entry and a tag, and the message would not have the size
+   * that was reported to the caller. */
   struct capn arena;
   capn_init_malloc(&arena);
+  struct capn_segment *segment =
+      arena.create(arena.user, 0, (int)(required - 8u));
+  if (segment)
+    capn_append_segment(&arena, segment);
   capn_ptr root = capn_root(&arena);
   if (root.type == CAPN_NULL) {
     capn_free(&arena);
@@ -9769,8 +9761,10 @@ static int nwchemc_potential_result_write_lists(
     capn_set64(projected_intensity_list, (int)i,
                capn_from_f64(projected_intensities[i]));
 
+  /* The new struct reads as the schema's defaults, which are not all zero. */
   struct PotentialResult view;
-  memset(&view, 0, sizeof(view));
+  read_PotentialResult(&view, result);
+  view.forcesValid = force_count > 0;
   view.energy = energy;
   view.zeroPointEnergy = zero_point_energy;
   view.thermalEnergy = thermal_energy;

@@ -27,7 +27,7 @@ Use =PotentialConfig.nwchem= for backend configuration and =ForceInput= for each
 
 The rgpot adapter should keep one =NWChemCSession= per fixed atom count and species list. Coordinate changes, unit changes, cell-vector changes, charge, and multiplicity can vary by =ForceInput= step. A changed atom count or species list requires a separate session.
 
-Leave =NWChemParams.enginePath= empty for this ABI. The current build links the NWChem embed bridge in-process and rejects non-empty dynamic engine paths before any NWChem configuration is applied.
+=NWChemParams.enginePath= names the engine library. A host that opens =libnwchemc= by path can pass the same message on: nwchemc accepts the path that leads to itself, also through a link. It cannot become another engine, so it refuses any other path before it changes the NWChem configuration. The refusal names the requested path and the library in use, in =nwchemc_last_error()= and in the message of a calculation. A program that links nwchemc statically has no library file, so every path is refused there.
 
 #+begin_src C
 NWChemCSession *session =

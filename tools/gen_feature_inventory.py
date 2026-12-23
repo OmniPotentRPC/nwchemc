@@ -246,7 +246,7 @@ def main() -> int:
         "scfType": ("SCF type or DFT XC keyword", True, True),
         "charge": ("Molecular charge", True, True),
         "multiplicity": ("Spin multiplicity 2S+1", True, True),
-        "enginePath": ("dlopen path for engine; empty probes env", True, False),
+        "enginePath": ("Path of the nwchemc library in use; another path is refused", True, True),
         "nwchemRoot": ("NWCHEM_TOP embed root hint", True, True),
         "task": ("Task label energy|gradient|hessian|property", True, True),
         "title": ("Optional title/start prefix", True, True),

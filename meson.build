@@ -17,7 +17,7 @@ schema_wrap_version = run_command(
   python,
   [
     '-c',
-    'import re, sys; print("rgconf@" + re.search(r"directory = rgconf-([0-9a-f]+)", open(sys.argv[1]).read()).group(1))',
+    'import re, sys; text = open(sys.argv[1]).read(); directory = re.search(r"directory = rgconf-([0-9a-f]+)", text); revision = re.search(r"revision = ([0-9a-f]+)", text); sys.exit("rgconf-schema.wrap directory/revision mismatch") if not (directory and revision and directory.group(1) == revision.group(1)) else print("rgconf@" + directory.group(1))',
     meson.current_source_dir() / 'subprojects/rgconf-schema.wrap',
   ],
   check: true,
@@ -27,6 +27,9 @@ add_project_arguments(
   language: 'c',
 )
 math_dep = cc.find_library('m', required: false)
+# dlopen and dladdr, which nwchemc.c asks for its own file. They are in the C
+# library on macOS and in recent glibc.
+dl_dep = cc.find_library('dl', required: false)
 cmocka_dep = dependency('cmocka', required: get_option('with_tests'))
 
 inc = include_directories('include', 'src')
@@ -300,7 +303,7 @@ if has_nwchem
     ['src/nwchemc.c', 'src/nwchem_embed_c_api.f90'] + nwchemc_params_sources +
     nwchemc_capabilities_sources,
     include_directories: [inc] + nwchemc_params_includes,
-    dependencies: nwchemc_params_deps + [nwchemc_apply_f_dep],
+    dependencies: nwchemc_params_deps + [nwchemc_apply_f_dep, dl_dep],
     c_args: nwchem_c_args + (builds_shared_nwchemc ? ['-DNWCHEMC_BUILDING_SHARED=1'] : []),
     fortran_args: nwchem_f90_args,
     gnu_symbol_visibility: 'hidden',
@@ -313,7 +316,7 @@ if has_nwchem
   nwchemc_consumer_deps = []
   nwchemc_consumer_link_args = []
   if not builds_shared_nwchemc
-    nwchemc_consumer_deps += nwchemc_params_deps
+    nwchemc_consumer_deps += nwchemc_params_deps + [dl_dep]
     # allow-multiple so embed ga_create_JKblocked wins over NWChem moints.
     nwchemc_consumer_link_args += nwchem_link_args + [
       '-Wl,--allow-multiple-definition',
@@ -623,7 +626,7 @@ if get_option('with_tests')
       'test_embed_config_cmocka',
       ['tests/cmocka/test_embed_config_cmocka.c', 'src/nwchemc.c'] + nwchemc_params_sources,
       include_directories: [inc] + nwchemc_params_includes,
-      dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep],
+      dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep, dl_dep],
       c_args: common_c_args + ['-DNWCHEMC_HAS_NWCHEM=1'],
       link_language: 'fortran',
     ),
@@ -677,10 +680,13 @@ if get_option('with_tests')
 
   calculator_result_writers_exe = executable(
     'test_calculator_result_writers',
-    ['tests/test_calculator_result_writers.c', 'src/nwchemc.c'] +
-    nwchemc_params_sources,
+    [
+      'tests/test_calculator_result_writers.c',
+      'tests/fake_nwchem_embed.c',
+      'src/nwchemc.c',
+    ] + nwchemc_params_sources,
     include_directories: [inc] + nwchemc_params_includes,
-    dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep],
+    dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep, dl_dep],
     c_args: common_c_args + ['-DNWCHEMC_HAS_NWCHEM=1'],
     link_language: 'fortran',
   )
@@ -690,6 +696,36 @@ if get_option('with_tests')
     args: [nwchem_direct_dft_params_bin, force_input_step_a_bin],
     suite: ['cmocka', 'parser', 'coverage'],
   )
+
+  if host_machine.system() != 'windows'
+    # nwchemc as a host opens it, over the stand-in embed layer.
+    fake_nwchem_engine = shared_library(
+      'fake_nwchem_engine',
+      ['tests/fake_nwchem_embed.c', 'src/nwchemc.c'] + nwchemc_params_sources,
+      include_directories: [inc] + nwchemc_params_includes,
+      dependencies: nwchemc_params_deps + [nwchemc_apply_f_dep, dl_dep],
+      c_args: common_c_args + [
+        '-DNWCHEMC_HAS_NWCHEM=1',
+        '-DNWCHEMC_BUILDING_SHARED=1',
+      ],
+      gnu_symbol_visibility: 'hidden',
+      link_language: 'fortran',
+      install: false,
+    )
+    test(
+      'engine-path',
+      executable(
+        'test_engine_path',
+        ['tests/test_engine_path.c'] + nwchemc_params_sources,
+        include_directories: [inc] + nwchemc_params_includes,
+        dependencies: nwchemc_params_deps + [cmocka_dep, dl_dep],
+        c_args: common_c_args,
+      ),
+      args: [fake_nwchem_engine.full_path(), meson.current_build_dir()],
+      depends: fake_nwchem_engine,
+      suite: ['cmocka', 'abi', 'coverage'],
+    )
+  endif
 
   test(
     'params-render-cmocka',
@@ -723,7 +759,7 @@ if get_option('with_tests')
       nwchem_dlclose_test = executable(
         'test_nwchem_dlclose',
         'tests/test_nwchem_dlclose.c',
-        dependencies: cc.find_library('dl', required: true),
+        dependencies: dl_dep,
         c_args: common_c_args,
       )
       test(
@@ -1138,6 +1174,44 @@ if get_option('with_tests')
       env: nwchem_test_mpi_env,
       is_parallel: false,
     )
+    nwchem_iteration_limit_params_text = configure_file(
+      input: 'tests/nwchem_params_iteration_limit.capnp.txt.in',
+      output: 'nwchem_params_iteration_limit.capnp.txt',
+      configuration: params_conf,
+    )
+    nwchem_iteration_limit_params_bin = custom_target(
+      'nwchem_iteration_limit_params_bin',
+      input: nwchem_iteration_limit_params_text,
+      output: 'nwchem_params_iteration_limit.bin',
+      command: [
+        python,
+        meson.current_source_dir() / 'tests/encode_capnp.py',
+        capnp,
+        meson.current_source_dir() / 'schema/Potentials.capnp',
+        'NWChemParams',
+        '@INPUT@',
+        '@OUTPUT@',
+      ],
+    )
+    nwchem_start_vectors_test = executable(
+      'test_nwchem_start_vectors',
+      'tests/test_nwchem_start_vectors.c',
+      include_directories: inc,
+      dependencies: [math_dep, cmocka_dep, nwchemc_dep],
+      c_args: common_c_args + [
+        '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
+        '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
+      ],
+    )
+    test(
+      'nwchem-start-vectors',
+      nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_start_vectors_test,
+      args: nwchem_test_mpi_ranks > 1
+        ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_start_vectors_test, nwchem_input_blocks_params_bin, potential_config_structured_bin, nwchem_structured_params_bin, nwchem_iteration_limit_params_bin]
+        : [nwchem_input_blocks_params_bin, potential_config_structured_bin, nwchem_structured_params_bin, nwchem_iteration_limit_params_bin],
+      env: nwchem_test_mpi_env,
+      is_parallel: false,
+    )
     nwchem_rgpot_smoke_test = executable(
       'test_nwchem_rgpot_smoke',
       'tests/test_nwchem_rgpot_smoke.c',
@@ -1214,8 +1288,8 @@ if get_option('with_tests')
       nwchem_stress_test = executable(
         'test_nwchem_stress',
         'tests/test_nwchem_stress.c',
-        include_directories: inc,
-        dependencies: [math_dep, cmocka_dep, nwchemc_dep],
+        include_directories: [inc] + nwchemc_params_includes,
+        dependencies: [math_dep, cmocka_dep, nwchemc_dep] + nwchemc_params_deps,
         c_args: common_c_args + [
           '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
           '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
@@ -1448,6 +1522,26 @@ if get_option('with_tests')
       env: nwchem_test_mpi_env,
       is_parallel: false,
       timeout: 120,
+    )
+    nwchem_derivatives_test = executable(
+      'test_nwchem_derivatives',
+      'tests/test_nwchem_derivatives.c',
+      include_directories: [inc] + nwchemc_params_includes,
+      dependencies: [math_dep, cmocka_dep, nwchemc_dep] + nwchemc_params_deps,
+      c_args: common_c_args + [
+        '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
+        '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
+      ],
+    )
+    test(
+      'nwchem-derivatives',
+      nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_derivatives_test,
+      args: nwchem_test_mpi_ranks > 1
+        ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_derivatives_test]
+        : [],
+      env: nwchem_test_mpi_env,
+      is_parallel: false,
+      timeout: 600,
     )
     nwchem_pseudopotential_rtdb_test = executable(
       'test_nwchem_pseudopotential_rtdb',
@@ -1687,8 +1781,8 @@ if get_option('with_tests')
         'tools/nwchemc_mpi_force_timer.c',
         dependencies: [
           mpi_c_dep,
-          cc.find_library('dl', required: true),
-          cc.find_library('m', required: false),
+          dl_dep,
+          math_dep,
         ],
         install: false,
       )

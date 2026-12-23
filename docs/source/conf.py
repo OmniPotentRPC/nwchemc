@@ -22,11 +22,15 @@ if doxyrest_prefix:
     sys.path.insert(0, os.path.join(doxyrest_prefix, "share", "doxyrest", "sphinx"))
 
 extensions = [
-    "doxyrest",
-    "cpplexer",
     "sphinx.ext.intersphinx",
     "sphinx_sitemap",
 ]
+if doxyrest_prefix:
+    try:
+        import doxyrest  # noqa: F401
+        extensions = ["doxyrest", "cpplexer"] + extensions
+    except ImportError:
+        pass
 
 templates_path = ["_templates"]
 exclude_patterns = [

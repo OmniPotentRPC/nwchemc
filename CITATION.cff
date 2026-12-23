@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+type: software
+title: nwchemc
+abstract: >-
+  nwchemc is the C and Fortran embedding shim for NWChem. It exposes energy,
+  gradient, and Cap'n Proto parameter interfaces (PotentialConfig, NWChemParams,
+  ForceInput, PotentialResult) for rgpot and eOn, and builds libnwchemc.so with
+  the embed entry points for RTDB, geometry, basis, properties, stress,
+  optimization, and frequencies.
+authors:
+  - given-names: Rohit
+    family-names: Goswami
+    email: rgoswami@ieee.org
+    affiliation: TurtleTech ehf
+    orcid: "https://orcid.org/0000-0002-2393-8056"
+version: "1.3.4"
+date-released: "2026-12-17"
+license: MIT
+repository-code: "https://github.com/OmniPotentRPC/nwchemc"
+url: "https://nwchemc.rgoswami.me"
+keywords:
+  - NWChem
+  - C ABI
+  - Fortran
+  - Cap'n Proto
+  - rgpot

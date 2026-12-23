@@ -1,0 +1,1 @@
+`nwchemc_energy_gradient` and `nwchemc_set_params` apply their `NWChemParams` again when another call or a session has applied a different one since. They had compared only with the message of the last `nwchemc_energy_gradient` or `nwchemc_set_params`, and computed with the configuration of the other call.

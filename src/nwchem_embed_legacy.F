@@ -87,10 +87,11 @@ C     RTDB in permanent/scratch via util_file_name (needs dirs above).
 
       subroutine nwchem_legacy_reset_rtdb(rtdb, ok)
       implicit none
+#include "mafdecls.fh"
 #include "rtdb.fh"
 #include "cfileprefix.fh"
       integer rtdb, ok
-      logical status
+      logical status, restart_ccsd
       character*256 rtdb_name
       external util_file_name
       external util_file_info_rtdb
@@ -100,6 +101,8 @@ C     RTDB in permanent/scratch via util_file_name (needs dirs above).
       external nxtask_init
       ok = -1
       if (rtdb .ge. 0) then
+C        The database holds the only reference to the open geometry.
+         call nwchemc_reset_geom_hold(rtdb)
          status = rtdb_close(rtdb, 'delete')
          if (.not. status) return
          rtdb = -1
@@ -118,6 +121,16 @@ C     RTDB in permanent/scratch via util_file_name (needs dirs above).
      $     .false.)
       call geom_hnd_parallel(.true.)
       call nxtask_init(rtdb)
+C     NWChem starts a CCSD run from the amplitude file of the run before
+C     it, and all runs here share one file name. A second run at one
+C     geometry reaches a residual of zero, NWChem divides by it in the
+C     DIIS step and stores NaN, and every later run starts from NaN.
+C     Start from the MP2 amplitudes. The input is read after this and
+C     may set ccsd:restart again.
+      restart_ccsd = .false.
+      status = rtdb_put(rtdb, 'ccsd:restart', mt_log, 1,
+     $     restart_ccsd)
+      if (.not. status) return
       ok = 0
       return
       end
@@ -145,6 +158,65 @@ C     RTDB in permanent/scratch via util_file_name (needs dirs above).
          call mpi_finalized(flag4, ierr4)
          if (flag4 .eq. 0) call mpi_finalize(ierr4)
       endif
+      return
+      end
+
+C     NWChem's task driver loads the constraints and the point charges of
+C     the input before it calls a task routine. The task routines do not
+C     load them, so every direct call to one goes through here.
+      logical function nwchemc_run_task(rtdb, task_routine)
+      implicit none
+#include "rtdb.fh"
+      integer rtdb
+      logical task_routine
+      external task_routine
+      logical with_constraints, with_charges, ok, ignore
+      character*255 charges
+      external cons_active, cons_init, cons_end, bq_init, bq_end
+      logical cons_active, bq_init, bq_end
+
+      with_constraints = cons_active(rtdb)
+      if (with_constraints) call cons_init(rtdb)
+      with_charges = rtdb_cget(rtdb, 'bq', 1, charges)
+      ok = .true.
+      if (with_charges) ok = bq_init(rtdb)
+
+      if (ok) ok = task_routine(rtdb)
+
+      if (with_charges) ignore = bq_end()
+      if (with_constraints) call cons_end(rtdb)
+      nwchemc_run_task = ok
+      return
+      end
+
+C     NWChem's analytic Hessian has no terms for point charges and for
+C     constraint springs, and NWChem does not check for them. Differences
+C     of gradients have both.
+      subroutine nwchemc_choose_hessian(rtdb, ok)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+      integer rtdb
+      logical ok
+      logical numerical
+      character*255 name
+      external cons_active, cons_get_namespace
+      external cons_hbonds, cons_hdihed, cons_hbondings, cons_pbondings
+      logical cons_active
+      logical cons_hbonds, cons_hdihed, cons_hbondings, cons_pbondings
+
+      ok = .true.
+      if (rtdb_get(rtdb, 'task:numerical', mt_log, 1, numerical)) return
+      numerical = rtdb_cget(rtdb, 'bq', 1, name)
+      if (.not. numerical .and. cons_active(rtdb)) then
+         call cons_get_namespace(name, rtdb)
+         numerical = cons_hbonds(name, rtdb)
+         if (cons_hdihed(name, rtdb)) numerical = .true.
+         if (cons_hbondings(name, rtdb)) numerical = .true.
+         if (cons_pbondings(name, rtdb)) numerical = .true.
+      endif
+      if (numerical) ok = rtdb_put(rtdb, 'task:numerical', mt_log, 1,
+     $     numerical)
       return
       end
 
@@ -195,7 +267,7 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -209,8 +281,8 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       double precision energy_h
       character*(*) errmsg
       logical status
-      external task_energy
-      logical task_energy
+      external task_energy, nwchemc_run_task
+      logical task_energy, nwchemc_run_task
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -263,7 +335,7 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
-      if (.not. task_energy(rtdb)) then
+      if (.not. nwchemc_run_task(rtdb, task_energy)) then
          errmsg = 'task_energy/scf failed'
          return
       endif
@@ -324,7 +396,7 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -338,15 +410,14 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       double precision energy_h
       double precision grad_h_bohr(*)
       character*(*) errmsg
-      character*255 vectors_in
-      integer n3, i
+      integer n3
       integer warm_n
-      logical status, have_movecs, warm_ok
+      logical status, warm_ok
       save warm_n
       data warm_n / -1 /
-      external task_gradient
-      logical task_gradient
-      external nw_inp_from_character, util_file_name, util_file_name_resolve
+      external task_gradient, nwchemc_run_task, nwchemc_runs_dft
+      logical task_gradient, nwchemc_run_task, nwchemc_runs_dft
+      external nw_inp_from_character
       logical nw_inp_from_character
 
       ok = -1
@@ -410,49 +481,19 @@ C     Full method setup (same as energy_only), including inputBlocks.
          errmsg = 'method RTDB setup failed'
          return
       endif
-      call util_file_name('movecs', .false., .false., vectors_in)
-      call util_file_name_resolve(vectors_in, .false.)
-      status = rtdb_cput(rtdb, 'scf:output vectors', 1, vectors_in)
-      if (.not. status) then
-         errmsg = 'rtdb_cput scf:output vectors failed'
-         return
-      endif
-      i = inp_strlen(vectors_in)
-      vectors_in(i+1:) = ' '
-      inquire(file=vectors_in, exist=have_movecs)
-      if (have_movecs) then
-         status = rtdb_cput(rtdb, 'scf:input vectors', 1, vectors_in)
-      else
-         status = rtdb_cput(rtdb, 'scf:input vectors', 1, 'atomic')
-      endif
-      if (.not. status) then
-         errmsg = 'rtdb_cput scf:input vectors failed'
-         return
-      endif
       endif
 C     Both cold and warm paths: drive gradient with current geometry.
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
       status = rtdb_cput(rtdb, 'task:operation', 1, 'gradient')
-C     Prefer prior movecs after first force (warm SCF density).
-      if (warm_ok) then
-         call util_file_name('movecs', .false., .false., vectors_in)
-         call util_file_name_resolve(vectors_in, .false.)
-         i = inp_strlen(vectors_in)
-         vectors_in(i+1:) = ' '
-         inquire(file=vectors_in, exist=have_movecs)
-         if (have_movecs) then
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1,
-     $           vectors_in)
-            status = rtdb_cput(rtdb, 'scf:output vectors', 1,
-     $           vectors_in)
-         endif
-      endif
-      if (.not. task_gradient(rtdb)) then
+      if (.not. nwchemc_run_task(rtdb, task_gradient)) then
 C        Recovery rung: a warm start from another geometry's movecs can
 C        diverge where a cold atomic guess converges. Retry once from the
 C        atomic guess before reporting failure.
          status = rtdb_cput(rtdb, 'scf:input vectors', 1, 'atomic')
-         if (.not. task_gradient(rtdb)) then
+         if (nwchemc_runs_dft(theory_name)) status = status .and.
+     $        rtdb_cput(rtdb, 'dft:input vectors', 1, 'atomic')
+         if (status) status = nwchemc_run_task(rtdb, task_gradient)
+         if (.not. status) then
             errmsg = 'task_gradient failed (warm and atomic guess)'
             warm_n = -1
             return
@@ -523,7 +564,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -539,8 +580,8 @@ C        atomic guess before reporting failure.
       character*(*) errmsg
       integer i
       logical status
-      external task_energy
-      logical task_energy
+      external task_energy, nwchemc_run_task
+      logical task_energy, nwchemc_run_task
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -596,7 +637,7 @@ C        atomic guess before reporting failure.
       status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
-      if (.not. task_energy(rtdb)) then
+      if (.not. nwchemc_run_task(rtdb, task_energy)) then
          errmsg = 'task_energy/scf failed'
          return
       endif
@@ -669,7 +710,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -688,8 +729,8 @@ C        atomic guess before reporting failure.
       logical lval, status
       character*255 vectors_in
       external task
-      external task_energy
-      logical task_energy
+      external task_energy, nwchemc_run_task
+      logical task_energy, nwchemc_run_task
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -745,7 +786,7 @@ C        atomic guess before reporting failure.
       status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
-      if (.not. task_energy(rtdb)) then
+      if (.not. nwchemc_run_task(rtdb, task_energy)) then
          errmsg = 'task_energy/scf failed'
          return
       endif
@@ -903,7 +944,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -922,8 +963,8 @@ C        atomic guess before reporting failure.
       double precision mtpval(10,3)
       character*255 vectors_in
       logical status
-      external task_energy
-      logical task_energy
+      external task_energy, nwchemc_run_task
+      logical task_energy, nwchemc_run_task
       external nw_inp_from_character
       logical nw_inp_from_character
       external int_normalize
@@ -982,7 +1023,7 @@ C        atomic guess before reporting failure.
       status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
-      if (.not. task_energy(rtdb)) then
+      if (.not. nwchemc_run_task(rtdb, task_energy)) then
          errmsg = 'task_energy/scf failed'
          return
       endif
@@ -1111,7 +1152,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -1268,7 +1309,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -1287,8 +1328,10 @@ C        atomic guess before reporting failure.
       logical status
       double precision hval
       character*255 filehess
-      external task_hessian, util_file_name
-      logical task_hessian
+      external task_energy, task_hessian, util_file_name
+      logical task_energy, task_hessian
+      external nwchemc_run_task
+      logical nwchemc_run_task
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -1343,23 +1386,30 @@ C        atomic guess before reporting failure.
          errmsg = 'method RTDB setup failed'
          return
       endif
-      status = rtdb_cput(rtdb, 'task:operation', 1, 'hessian')
+      status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
-      if (.not. task_hessian(rtdb)) then
-         errmsg = 'task_hessian failed'
+C     Differences of gradients leave the energy of the last displaced
+C     geometry behind, so the energy comes from a run of its own.
+      if (.not. nwchemc_run_task(rtdb, task_energy)) then
+         errmsg = 'task_energy/scf failed'
          return
       endif
-      if (.not. rtdb_get(rtdb, 'task:energy', mt_dbl, 1,
-     $     energy_h)) then
-         if (.not. rtdb_get(rtdb, 'scf:energy', mt_dbl, 1,
-     $        energy_h)) then
-            if (.not. rtdb_get(rtdb, 'dft:energy', mt_dbl, 1,
-     $         energy_h)) then
-               errmsg = 'rtdb_get task/scf/dft energy failed'
-               return
-            endif
-         endif
+      call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
+     $     status)
+      if (.not. status) then
+         errmsg = 'rtdb_get task/postscf energy failed'
+         return
+      endif
+      call nwchemc_choose_hessian(rtdb, status)
+      if (.not. status) then
+         errmsg = 'rtdb_put task:numerical failed'
+         return
+      endif
+      status = rtdb_cput(rtdb, 'task:operation', 1, 'hessian')
+      if (.not. nwchemc_run_task(rtdb, task_hessian)) then
+         errmsg = 'task_hessian failed'
+         return
       endif
       if (.not. rtdb_cget(rtdb, 'task:hessian file name', 1,
      $     filehess)) then
@@ -1446,7 +1496,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -1467,8 +1517,8 @@ C        atomic guess before reporting failure.
       character*(*) errmsg
       integer n3, nhess, i
       logical status, ignore
-      external task_freq
-      logical task_freq
+      external task_energy, task_freq, nwchemc_run_task
+      logical task_energy, task_freq, nwchemc_run_task
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -1555,23 +1605,29 @@ C        atomic guess before reporting failure.
          ignore = rtdb_delete(rtdb, 'vib:entropy')
          ignore = rtdb_delete(rtdb, 'vib:Cv')
       endif
-      status = rtdb_cput(rtdb, 'task:operation', 1, 'freq')
+      status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
-      if (.not. task_freq(rtdb)) then
-         errmsg = 'task_freq failed'
+C     See nwchem_legacy_hessian for the order.
+      if (.not. nwchemc_run_task(rtdb, task_energy)) then
+         errmsg = 'task_energy/scf failed'
          return
       endif
-      if (.not. rtdb_get(rtdb, 'task:energy', mt_dbl, 1,
-     $     energy_h)) then
-         if (.not. rtdb_get(rtdb, 'scf:energy', mt_dbl, 1,
-     $        energy_h)) then
-            if (.not. rtdb_get(rtdb, 'dft:energy', mt_dbl, 1,
-     $         energy_h)) then
-               errmsg = 'rtdb_get task/scf/dft energy failed'
-               return
-            endif
-         endif
+      call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
+     $     status)
+      if (.not. status) then
+         errmsg = 'rtdb_get task/postscf energy failed'
+         return
+      endif
+      call nwchemc_choose_hessian(rtdb, status)
+      if (.not. status) then
+         errmsg = 'rtdb_put task:numerical failed'
+         return
+      endif
+      status = rtdb_cput(rtdb, 'task:operation', 1, 'freq')
+      if (.not. nwchemc_run_task(rtdb, task_freq)) then
+         errmsg = 'task_freq failed'
+         return
       endif
       if (.not. rtdb_get(rtdb, 'vib:frequencies', mt_dbl, n3,
      $     frequencies_cm1(1))) then
@@ -1672,7 +1728,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -1693,8 +1749,8 @@ C        atomic guess before reporting failure.
       double precision scale
       character*16, allocatable :: tags(:)
       logical status
-      external task_optimize
-      logical task_optimize
+      external task_optimize, nwchemc_run_task
+      logical task_optimize, nwchemc_run_task
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -1752,7 +1808,7 @@ C        atomic guess before reporting failure.
       status = rtdb_cput(rtdb, 'task:operation', 1, 'optimize')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
-      if (.not. task_optimize(rtdb)) then
+      if (.not. nwchemc_run_task(rtdb, task_optimize)) then
          errmsg = 'task_optimize failed'
          return
       endif
@@ -2046,6 +2102,69 @@ C        atomic guess before reporting failure.
       return
       end
 
+C     Theories that run the DFT module, which has start vectors of its
+C     own.
+      logical function nwchemc_runs_dft(theory_name)
+      implicit none
+      character*64 theory_name
+
+      nwchemc_runs_dft = theory_name(1:3) .eq. 'dft' .or.
+     $     theory_name(1:5) .eq. 'tddft' .or.
+     $     theory_name(1:5) .eq. 'sodft'
+      return
+      end
+
+C     Orbital files of the SCF that a theory runs. Files that the input
+C     names stay. Otherwise the first run writes the orbital file of the
+C     permanent directory, and it starts from the file that it writes
+C     when an earlier run left one, else from the atoms. NWChem starts
+C     every later run from the file that the run before it wrote.
+      subroutine nwchemc_default_vectors(rtdb, theory_name, ok)
+      implicit none
+      integer rtdb
+      character*64 theory_name
+      logical ok, nwchemc_runs_dft
+      external nwchemc_runs_dft
+
+      call nwchemc_module_vectors(rtdb, 'scf', ok)
+      if (.not. ok) return
+      if (nwchemc_runs_dft(theory_name))
+     $   call nwchemc_module_vectors(rtdb, 'dft', ok)
+      return
+      end
+
+      subroutine nwchemc_module_vectors(rtdb, module, ok)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+#include "inp.fh"
+      integer rtdb
+      character*3 module
+      logical ok
+      character*255 movecs, start
+      logical have_movecs
+      integer i
+      external util_file_name, util_file_name_resolve
+
+      ok = .true.
+      movecs = ' '
+      if (.not. rtdb_cget(rtdb, module//':output vectors', 1,
+     $     movecs)) then
+         call util_file_name('movecs', .false., .false., movecs)
+         call util_file_name_resolve(movecs, .false.)
+         ok = rtdb_cput(rtdb, module//':output vectors', 1, movecs)
+         if (.not. ok) return
+      endif
+      if (rtdb_cget(rtdb, module//':input vectors', 1, start)) return
+      call util_file_name_resolve(movecs, .false.)
+      i = inp_strlen(movecs)
+      movecs(i+1:) = ' '
+      inquire(file=movecs, exist=have_movecs)
+      if (.not. have_movecs) movecs = 'atomic'
+      ok = rtdb_cput(rtdb, module//':input vectors', 1, movecs)
+      return
+      end
+
       subroutine nwchemc_apply_method_state(rtdb, theory_name, scf_type,
      $     charge, mult, dft_direct, dft_smear_on, dft_smear_sigma,
      $     dft_smear_spinset, scf_has_options, scf_maxiter,
@@ -2069,13 +2188,12 @@ C        atomic guess before reporting failure.
       double precision scf_thresh, scf_tol2e
       double precision gmax_tol, grms_tol, xmax_tol, xrms_tol
       logical ok
-      logical status, lval, have_movecs
-      integer nopen, ival, i
+      logical status, lval
+      integer nopen, ival
       double precision chg
-      character*255 vectors_in
       character*255 tddft_fn
       character*32 tce_model_existing
-      external util_file_name, util_file_name_resolve
+      external util_file_name
 
       ok = .true.
 C     New method/config: drop cached geometry handle.
@@ -2143,9 +2261,8 @@ C     New method/config: drop cached geometry handle.
             ok = ok .and. status
          endif
       endif
-C     Prefer permanent movecs so multi-call forces reuse MOs (not atomic guess).
-      call util_file_name('movecs', .false., .false., vectors_in)
-      call util_file_name_resolve(vectors_in, .false.)
+      call nwchemc_default_vectors(rtdb, theory_name, status)
+      ok = ok .and. status
       if (theory_name(1:3) .eq. 'dft' .or.
      $    theory_name(1:5) .eq. 'tddft' .or.
      $    theory_name(1:5) .eq. 'sodft') then
@@ -2161,24 +2278,6 @@ C        functionals (e.g. pbe0); leave inputBlocks XC (e.g. b3lyp) intact.
          endif
          call nwchemc_rtdb_put_int(rtdb, 'dft:mult', mult, status)
          ok = ok .and. status
-         status = rtdb_cput(rtdb, 'dft:output vectors', 1, vectors_in)
-         ok = ok .and. status
-         status = rtdb_cput(rtdb, 'scf:output vectors', 1, vectors_in)
-         ok = ok .and. status
-         i = inp_strlen(vectors_in)
-         vectors_in(i+1:) = ' '
-         inquire(file=vectors_in, exist=have_movecs)
-         if (have_movecs) then
-            status = rtdb_cput(rtdb, 'dft:input vectors', 1, vectors_in)
-            ok = ok .and. status
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1, vectors_in)
-            ok = ok .and. status
-         else
-            status = rtdb_cput(rtdb, 'dft:input vectors', 1, 'atomic')
-            ok = ok .and. status
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1, 'atomic')
-            ok = ok .and. status
-         endif
          nopen = mult - 1
          call nwchemc_rtdb_put_int(rtdb, 'dft:nopen', nopen, status)
          ok = ok .and. status
@@ -2260,17 +2359,6 @@ c        TDDFT SP forces: persist CI vectors + util paths + grad root.
             ok = ok .and. status
          endif
       else
-         status = rtdb_cput(rtdb, 'scf:output vectors', 1, vectors_in)
-         ok = ok .and. status
-         i = inp_strlen(vectors_in)
-         vectors_in(i+1:) = ' '
-         inquire(file=vectors_in, exist=have_movecs)
-         if (have_movecs) then
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1, vectors_in)
-         else
-            status = rtdb_cput(rtdb, 'scf:input vectors', 1, 'atomic')
-         endif
-         ok = ok .and. status
          status = rtdb_cput(rtdb, 'scf:type', 1, scf_type)
          ok = ok .and. status
 c        Post-SCF theories (ccsd/mp2/tce/...) need HF reference scftype too.

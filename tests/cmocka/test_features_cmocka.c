@@ -93,6 +93,9 @@ static void test_find_potential_schema_methods(void **state) {
       "method.Potential.calculateFrequencies",
       "method.Potential.calculatePolarizability",
       "method.Potential.calculateGradient",
+      "method.Potential.getCapabilities",
+      "method.Potential.neighbours",
+      "method.Potential.calculateHvp",
   };
   size_t i;
   for (i = 0; i < sizeof(ids) / sizeof(ids[0]); ++i) {
@@ -130,8 +133,8 @@ static void test_class_partition_counts(void **state) {
   assert_int_equal((int)mods, 88);
   assert_int_equal((int)stanzas, 41);
   assert_int_equal((int)fields, 14);
-  assert_int_equal((int)schema_fields, 856);
-  assert_int_equal((int)schema_methods, 12);
+  assert_int_equal((int)schema_fields, 1153);
+  assert_int_equal((int)schema_methods, 15);
   assert_int_equal((int)abis, 121);
   assert_int_equal((int)(mods + stanzas + fields + schema_fields +
                          schema_methods + abis),

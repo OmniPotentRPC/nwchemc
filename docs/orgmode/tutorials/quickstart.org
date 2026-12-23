@@ -101,8 +101,8 @@ optimize (energy + optimized positions), frequencies (energy + magnitudes),
 dipole, quadrupole, and Hessian (via the CLI ~.hess~ file). Polarizability is
 proven on the embed ABI with a non-trivial magnitude gate but is not inventively
 parsed from energy-only CLI logs. Authoritative embed-vs-CLI runs use a real
-NWChem embed build and CLI on the same host (project practice: ~rg.terra~);
-laptop-only CLI is not a substitute when claiming embed parity.
+NWChem embed build and CLI on the same host; a run of the CLI alone does not
+show embed parity.
 
 * CMake Build
 The CMake build exposes the same stub/parser path and the real NWChem embed

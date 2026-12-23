@@ -762,7 +762,8 @@ static void test_render_parity_batch_stanzas(void **state) {
   assert_render_contains(blocks, "xrms 0.0008");
   assert_render_contains(blocks, "bq units angstroms");
   assert_render_contains(blocks, "force");
-  assert_render_contains(blocks, "0 0 5 -1");
+  /* A position and a charge keep every digit of the message. */
+  assert_render_contains(blocks, "  1.2345678901 0 5 -0.8340001\n");
   assert_render_contains(blocks, "load charges.xyz");
 
   nwchemc_params_release(&arena);

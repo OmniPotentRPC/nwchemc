@@ -1,0 +1,1 @@
+A process can change its configuration any number of times. Each change after a second evaluation had left one NWChem geometry open, and with five of them NWChem stopped the process with `geom_create: too many geoms`. Two sessions that take turns reached that after four turns.

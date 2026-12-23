@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import shlex
 import subprocess
 
@@ -23,30 +24,27 @@ RGPOT_RELEASE_TESTS = [
 ]
 
 
-def listed_meson_tests(meson: str, build_dir: str) -> set[str]:
-    """Return test names registered in the Meson build (short names only)."""
+def registered_meson_tests(meson: str, build_dir: str) -> set[str]:
+    """Return the names of the tests that a configured Meson build registers.
+
+    ``meson test --list`` configures an outdated build directory again, in
+    whatever environment is active; ``meson introspect`` only reads it.
+    """
     proc = subprocess.run(
-        [meson, "test", "-C", build_dir, "--list"],
+        [meson, "introspect", "--tests", build_dir],
         check=False,
         capture_output=True,
         text=True,
     )
-    names: set[str] = set()
-    for line in (proc.stdout or "").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        # Meson --list prints "project:name" or suite-prefixed forms.
-        name = line.split(":")[-1].strip()
-        names.add(name)
-        names.add(line)
-    return names
+    if proc.returncode != 0:
+        return set()
+    return {test["name"] for test in json.loads(proc.stdout)}
 
 
 def rgpot_gate_command(
     meson: str, build_dir: str, num_processes: int, require_all: bool = True
 ) -> list[str]:
-    available = listed_meson_tests(meson, build_dir)
+    available = registered_meson_tests(meson, build_dir)
     selected = [name for name in RGPOT_RELEASE_TESTS if name in available]
     missing = [name for name in RGPOT_RELEASE_TESTS if name not in available]
     if missing and require_all:

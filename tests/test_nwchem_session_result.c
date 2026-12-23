@@ -348,7 +348,9 @@ static void test_session_calculate_result_accepts_multiple_steps(void **state) {
   NWChemCSession *session = nwchemc_session_create(params, params_size);
   assert_non_null(session);
 
-  unsigned char result_bytes[256];
+  const size_t result_capacity = expected_eq_size;
+  unsigned char *result_bytes = (unsigned char *)malloc(result_capacity);
+  assert_non_null(result_bytes);
   size_t eq_result_size = 0;
   size_t stretched_result_size = 0;
   size_t repeated_result_size = 0;
@@ -357,13 +359,13 @@ static void test_session_calculate_result_accepts_multiple_steps(void **state) {
   double repeated_energy = 0.0;
 
   NWChemCResult eq_status = calculate_result_step(
-      session, step_eq, step_eq_size, result_bytes, sizeof(result_bytes),
+      session, step_eq, step_eq_size, result_bytes, result_capacity,
       &eq_result_size, &eq_energy);
   NWChemCResult stretched_status = calculate_result_step(
       session, step_stretched, step_stretched_size, result_bytes,
-      sizeof(result_bytes), &stretched_result_size, &stretched_energy);
+      result_capacity, &stretched_result_size, &stretched_energy);
   NWChemCResult repeated_status = calculate_result_step(
-      session, step_eq, step_eq_size, result_bytes, sizeof(result_bytes),
+      session, step_eq, step_eq_size, result_bytes, result_capacity,
       &repeated_result_size, &repeated_energy);
 
   assert_int_equal(eq_result_size, expected_eq_size);
@@ -376,6 +378,7 @@ static void test_session_calculate_result_accepts_multiple_steps(void **state) {
   assert_true(fabs(stretched_energy - eq_energy) > 1.0e-5);
 
   nwchemc_session_destroy(session);
+  free(result_bytes);
   free(step_stretched);
   free(step_eq);
   free(params);
@@ -419,10 +422,12 @@ static void test_session_named_energy_and_forces_results_reuse_config(
   NWChemCSession *session = nwchemc_session_create(params, params_size);
   assert_non_null(session);
 
-  unsigned char result_bytes[256];
+  const size_t result_capacity = force_size_expected;
+  unsigned char *result_bytes = (unsigned char *)malloc(result_capacity);
+  assert_non_null(result_bytes);
   size_t result_size = 0;
   NWChemCResult eq_energy_status = nwchemc_session_calculate_energy_result(
-      session, step_eq, step_eq_size, result_bytes, sizeof(result_bytes),
+      session, step_eq, step_eq_size, result_bytes, result_capacity,
       &result_size);
   if (!eq_energy_status.ok)
     fail_msg("nwchemc_session_calculate_energy_result failed: %s",
@@ -431,12 +436,12 @@ static void test_session_named_energy_and_forces_results_reuse_config(
   double eq_energy = assert_potential_result_energy_only(
       result_bytes, result_size, eq_energy_status.energy_h);
 
-  memset(result_bytes, 0, sizeof(result_bytes));
+  memset(result_bytes, 0, result_capacity);
   result_size = 0;
   NWChemCResult stretched_forces_status =
       nwchemc_session_calculate_forces_result(
           session, step_stretched, step_stretched_size, result_bytes,
-          sizeof(result_bytes), &result_size);
+          result_capacity, &result_size);
   if (!stretched_forces_status.ok)
     fail_msg("nwchemc_session_calculate_forces_result failed: %s",
              stretched_forces_status.message);
@@ -445,12 +450,12 @@ static void test_session_named_energy_and_forces_results_reuse_config(
       result_bytes, result_size, stretched_forces_status.energy_h);
   assert_true(fabs(stretched_energy - eq_energy) > 1.0e-5);
 
-  memset(result_bytes, 0, sizeof(result_bytes));
+  memset(result_bytes, 0, result_capacity);
   result_size = 0;
   NWChemCResult stretched_gradient_status =
       nwchemc_session_calculate_gradient_result(
           session, step_stretched, step_stretched_size, result_bytes,
-          sizeof(result_bytes), &result_size);
+          result_capacity, &result_size);
   if (!stretched_gradient_status.ok)
     fail_msg("nwchemc_session_calculate_gradient_result failed: %s",
              stretched_gradient_status.message);
@@ -461,11 +466,11 @@ static void test_session_named_energy_and_forces_results_reuse_config(
                stretched_forces_status.energy_h, 1.0e-10);
   assert_close(stretched_gradient_energy, stretched_energy, 1.0e-10);
 
-  memset(result_bytes, 0, sizeof(result_bytes));
+  memset(result_bytes, 0, result_capacity);
   result_size = 0;
   NWChemCResult repeated_energy_status =
       nwchemc_session_calculate_energy_result(
-          session, step_eq, step_eq_size, result_bytes, sizeof(result_bytes),
+          session, step_eq, step_eq_size, result_bytes, result_capacity,
           &result_size);
   if (!repeated_energy_status.ok)
     fail_msg("repeated nwchemc_session_calculate_energy_result failed: %s",
@@ -476,6 +481,7 @@ static void test_session_named_energy_and_forces_results_reuse_config(
   assert_close(repeated_energy, eq_energy, 1.0e-10);
 
   nwchemc_session_destroy(session);
+  free(result_bytes);
   free(step_stretched);
   free(step_eq);
   free(params);
@@ -507,10 +513,12 @@ static void test_session_gradient_result_rejects_invalid_step_state(
   NWChemCSession *session = nwchemc_session_create(params, params_size);
   assert_non_null(session);
 
-  unsigned char result_bytes[256];
+  const size_t result_capacity = valid_capacity;
+  unsigned char *result_bytes = (unsigned char *)malloc(result_capacity);
+  assert_non_null(result_bytes);
   size_t result_size = 0;
   NWChemCResult first_status = nwchemc_session_calculate_gradient_result(
-      session, step_eq, step_eq_size, result_bytes, sizeof(result_bytes),
+      session, step_eq, step_eq_size, result_bytes, result_capacity,
       &result_size);
   if (!first_status.ok)
     fail_msg("initial nwchemc_session_calculate_gradient_result failed: %s",
@@ -525,21 +533,21 @@ static void test_session_gradient_result_rejects_invalid_step_state(
   assert_int_equal(raw_invalid.ok, 0);
   assert_non_null(strstr(raw_invalid.message, "invalid ForceInput state"));
 
-  memset(result_bytes, 0, sizeof(result_bytes));
+  memset(result_bytes, 0, result_capacity);
   result_size = 0;
   NWChemCResult carrier_invalid =
       nwchemc_session_calculate_gradient_result(
           session, step_invalid, step_invalid_size, result_bytes,
-          sizeof(result_bytes), &result_size);
+          result_capacity, &result_size);
   assert_int_equal(carrier_invalid.ok, 0);
   assert_non_null(strstr(carrier_invalid.message, "invalid ForceInput state"));
   assert_int_equal(result_size, invalid_capacity);
 
-  memset(result_bytes, 0, sizeof(result_bytes));
+  memset(result_bytes, 0, result_capacity);
   result_size = 0;
   NWChemCResult recovered_status =
       nwchemc_session_calculate_gradient_result(
-          session, step_eq, step_eq_size, result_bytes, sizeof(result_bytes),
+          session, step_eq, step_eq_size, result_bytes, result_capacity,
           &result_size);
   if (!recovered_status.ok)
     fail_msg("recovered nwchemc_session_calculate_gradient_result failed: %s",
@@ -551,6 +559,7 @@ static void test_session_gradient_result_rejects_invalid_step_state(
   assert_close(recovered_energy, first_energy, 1.0e-10);
 
   nwchemc_session_destroy(session);
+  free(result_bytes);
   free(step_invalid);
   free(step_eq);
   free(params);

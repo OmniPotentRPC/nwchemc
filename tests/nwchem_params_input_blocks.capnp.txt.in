@@ -9,6 +9,6 @@
   scratchDir = "@NWCHEMC_TEST_SCRATCH@",
   permanentDir = "@NWCHEMC_TEST_PERMANENT@",
   inputBlocks = [
-    "dft\n  direct\n  smear 1.0e-3 fixsz\n  xc pbe0\nend"
+    "dft\n  direct\n  smear 1.0e-3 fixsz\n  xc pbe0\n  vectors input atomic\nend"
   ]
 )

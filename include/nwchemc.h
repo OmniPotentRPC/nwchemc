@@ -34,6 +34,9 @@ extern "C" {
  *
  * The parameter buffer accepted by this API is an unpacked flat Cap'n Proto
  * message whose root type is `NWChemParams` from `schema/Potentials.capnp`.
+ *
+ * `NWChemParams.enginePath` may name the library that holds this API, directly
+ * or through a link. A configuration that names another file is refused.
  */
 
 /**
@@ -116,6 +119,9 @@ NWCHEMC_API NWChemCResult nwchemc_energy_forces(
 /**
  * @brief Compute a Cartesian nuclear Hessian for an atomic configuration.
  *
+ * Next to point charges and with constraint springs the Hessian comes from
+ * central differences of gradients.
+ *
  * @param n_atoms Number of atoms.
  * @param positions_ang Flat Cartesian coordinate array in Angstrom, length
  *        `n_atoms * 3`.
@@ -124,7 +130,8 @@ NWCHEMC_API NWChemCResult nwchemc_energy_forces(
  * @param params_capnp_size_bytes Size of `params_capnp` in bytes.
  * @param hessian_h_bohr2 Output dense row-major Hessian in Hartree/Bohr^2,
  *        length `(n_atoms * 3) * (n_atoms * 3)`.
- * @return Calculation result and status message.
+ * @return Calculation result and status message. The energy belongs to
+ *         `positions_ang`, also when NWChem takes differences of gradients.
  */
 NWCHEMC_API NWChemCResult nwchemc_hessian(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
@@ -1300,12 +1307,13 @@ NWCHEMC_API const char *nwchemc_version(void);
 NWCHEMC_API int nwchemc_abi_version(void);
 
 /**
- * @brief Diagnostic message for the most recent int-returning configuration
- *        call on this thread.
+ * @brief Diagnostic message for the most recent configuration on this thread.
  *
  * Covers `nwchemc_set_params()`, `nwchemc_configure()`, and the session
- * setup entry points, which report failure as a bare -1. Returns an empty
- * string when the last such call succeeded.
+ * setup entry points, which report failure as a bare -1 or a null session. A
+ * calculation that cannot apply its configuration puts the same text into its
+ * result message. Returns an empty string when the last configuration
+ * succeeded.
  */
 NWCHEMC_API const char *nwchemc_last_error(void);
 
