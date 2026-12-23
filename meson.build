@@ -677,8 +677,11 @@ if get_option('with_tests')
 
   calculator_result_writers_exe = executable(
     'test_calculator_result_writers',
-    ['tests/test_calculator_result_writers.c', 'src/nwchemc.c'] +
-    nwchemc_params_sources,
+    [
+      'tests/test_calculator_result_writers.c',
+      'tests/fake_nwchem_embed.c',
+      'src/nwchemc.c',
+    ] + nwchemc_params_sources,
     include_directories: [inc] + nwchemc_params_includes,
     dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep],
     c_args: common_c_args + ['-DNWCHEMC_HAS_NWCHEM=1'],
