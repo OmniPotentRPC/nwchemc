@@ -3150,16 +3150,19 @@ static void test_configure_accepts_potential_config_nwchem(void **state) {
   free(message);
 }
 
+/* This program holds nwchemc itself, so no path leads to the engine in use.
+ * tests/test_engine_path.c covers a host that opens the library. */
 static void test_engine_path_is_rejected_before_embed_config(void **state) {
   (void)state;
   reset_embed_captures();
+  const char engine[] = "/opt/other/libnwchem_engine.so";
   size_t message_size = 0;
-  unsigned char *message =
-      make_params_with_engine_path("/tmp/libnwchem_engine.so", &message_size);
+  unsigned char *message = make_params_with_engine_path(engine, &message_size);
   assert_non_null(message);
 
   assert_int_equal(nwchemc_set_params(message, message_size), -1);
-  assert_int_equal(g_set_config_calls, 0);
+  assert_non_null(strstr(nwchemc_last_error(), engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
 
   const double positions_ang[3] = {0.0, 0.0, 0.0};
   const int atomic_numbers[1] = {1};
@@ -3167,18 +3170,31 @@ static void test_engine_path_is_rejected_before_embed_config(void **state) {
   NWChemCResult status = nwchemc_energy_gradient(
       1, positions_ang, atomic_numbers, message, message_size, grad);
   assert_int_equal(status.ok, 0);
-  assert_int_equal(g_set_config_calls, 0);
+  assert_non_null(strstr(status.message, engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
+  assert_null(nwchemc_session_create(message, message_size));
+  assert_non_null(strstr(nwchemc_last_error(), engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
 
   size_t config_size = 0;
   unsigned char *config = wrap_params_in_config(message, message_size,
                                                 &config_size);
   assert_non_null(config);
   assert_int_equal(nwchemc_configure(config, config_size), -1);
-  assert_int_equal(g_set_config_calls, 0);
+  assert_non_null(strstr(nwchemc_last_error(), engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
   assert_null(nwchemc_session_create_from_config(config, config_size));
-  assert_int_equal(g_set_config_calls, 0);
+  assert_non_null(strstr(nwchemc_last_error(), engine));
+  assert_int_equal(g_reset_rtdb_calls, 0);
 
   free(config);
+  free(message);
+
+  /* The next accepted configuration takes the reason away. */
+  message = make_params_with_engine_path("", &message_size);
+  assert_int_equal(nwchemc_set_params(message, message_size), 0);
+  assert_string_equal(nwchemc_last_error(), "");
+  assert_int_equal(g_reset_rtdb_calls, 1);
   free(message);
 }
 

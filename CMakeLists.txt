@@ -463,10 +463,11 @@ if(NWCHEMC_WITH_NWCHEM)
     src/nwchemc_capabilities.c
     src/nwchem_embed_c_api.f90
   )
+  # CMAKE_DL_LIBS holds dlopen and dladdr, which nwchemc.c asks for its own file.
   if(NWCHEMC_BUILD_SHARED)
-    target_link_libraries(nwchemc PRIVATE nwchemc_apply_f)
+    target_link_libraries(nwchemc PRIVATE nwchemc_apply_f ${CMAKE_DL_LIBS})
   else()
-    target_link_libraries(nwchemc PUBLIC nwchemc_apply_f)
+    target_link_libraries(nwchemc PUBLIC nwchemc_apply_f ${CMAKE_DL_LIBS})
   endif()
   set_target_properties(nwchemc PROPERTIES
     VERSION "${PROJECT_VERSION}"
@@ -1255,6 +1256,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
     nwchemc_params
     nwchemc_apply_f
     PkgConfig::CMOCKA
+    ${CMAKE_DL_LIBS}
   )
   set_property(TARGET test_embed_config_cmocka PROPERTY LINKER_LANGUAGE Fortran)
   target_compile_definitions(test_embed_config_cmocka PRIVATE
@@ -1311,6 +1313,46 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
     COMMAND test_embed_config_cmocka
       "${CMAKE_CURRENT_BINARY_DIR}"
   )
+
+  if(NOT WIN32)
+    # nwchemc as a host opens it, over the stand-in embed layer.
+    add_library(fake_nwchem_engine SHARED
+      tests/fake_nwchem_embed.c
+      src/nwchemc.c
+    )
+    target_link_libraries(fake_nwchem_engine PRIVATE
+      nwchemc_params
+      nwchemc_apply_f
+      ${CMAKE_DL_LIBS}
+    )
+    target_compile_definitions(fake_nwchem_engine PRIVATE
+      NWCHEMC_HAS_NWCHEM=1
+      NWCHEMC_BUILDING_SHARED=1
+    )
+    target_compile_options(fake_nwchem_engine PRIVATE
+      ${NWCHEMC_COMMON_C_WARNINGS}
+    )
+    set_target_properties(fake_nwchem_engine PROPERTIES
+      C_VISIBILITY_PRESET hidden
+      LINKER_LANGUAGE Fortran
+    )
+
+    add_executable(test_engine_path tests/test_engine_path.c)
+    target_link_libraries(test_engine_path PRIVATE
+      nwchemc_params
+      PkgConfig::CMOCKA
+      ${CMAKE_DL_LIBS}
+    )
+    target_compile_options(test_engine_path PRIVATE
+      ${NWCHEMC_COMMON_C_WARNINGS}
+    )
+    add_dependencies(test_engine_path fake_nwchem_engine)
+    add_test(NAME engine-path
+      COMMAND test_engine_path
+        "$<TARGET_FILE:fake_nwchem_engine>"
+        "${CMAKE_CURRENT_BINARY_DIR}"
+    )
+  endif()
 
   if(NWCHEMC_WITH_NWCHEM)
     set(NWCHEM_ROOT "${NWCHEMC_NWCHEM_ROOT}")

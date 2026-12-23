@@ -34,6 +34,9 @@ extern "C" {
  *
  * The parameter buffer accepted by this API is an unpacked flat Cap'n Proto
  * message whose root type is `NWChemParams` from `schema/Potentials.capnp`.
+ *
+ * `NWChemParams.enginePath` may name the library that holds this API, directly
+ * or through a link. A configuration that names another file is refused.
  */
 
 /**

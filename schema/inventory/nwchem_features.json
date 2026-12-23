@@ -1579,11 +1579,11 @@
       "field_id": 5,
       "name": "enginePath",
       "type": "Text = \"\" $Common.meta(\n    aliases = [(format = \"ini\", section = \"RgpotPot\", key = \"engine_path\")]\n  )",
-      "role": "dlopen path for engine; empty probes env",
+      "role": "Path of the nwchemc library in use; another path is refused",
       "stub_applicable": true,
-      "embed_applicable": false,
+      "embed_applicable": true,
       "driver_class": "params_field",
-      "support_tier": "text"
+      "support_tier": "tested"
     },
     {
       "feature_id": "params.nwchemRoot",
@@ -15851,7 +15851,7 @@
       "stub_applicable": true,
       "embed_applicable": false,
       "driver_class": "schema_field",
-      "support_tier": "schema"
+      "support_tier": "text"
     },
     {
       "feature_id": "field.NeighborList.next",
@@ -16501,7 +16501,7 @@
       "stub_applicable": true,
       "embed_applicable": false,
       "driver_class": "schema_field",
-      "support_tier": "schema"
+      "support_tier": "text"
     },
     {
       "feature_id": "field.RpcEndpointConfig.port",

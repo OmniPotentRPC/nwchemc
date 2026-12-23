@@ -120,6 +120,7 @@ def scan_signals(src: dict[str, str]) -> dict[str, set[str]]:
         "inputBlocks",
         "inputStanzas",
         "nwchemRoot",
+        "enginePath",
     }
     has_simulation_cell_direct = (
         "append_simulation_cell_direct" in nwchemc
@@ -684,11 +685,6 @@ def tier_for_params_field(name: str, sig: dict) -> str:
     }:
         tier = max_tier(tier, "embed")
         tier = max_tier(tier, "tested")
-    if name == "enginePath":
-        tier = "schema"  # reserved / rejected on linked embed
-        tier = max_tier(tier, "text")  # may appear in docs only
-        # actually in schema and may be validated - keep schema unless tested
-        tier = "schema"
     tests = sig.get("tests_blob", "")
     if name in tests and tier != "schema":
         tier = max_tier(tier, "tested")

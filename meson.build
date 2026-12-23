@@ -27,6 +27,9 @@ add_project_arguments(
   language: 'c',
 )
 math_dep = cc.find_library('m', required: false)
+# dlopen and dladdr, which nwchemc.c asks for its own file. They are in the C
+# library on macOS and in recent glibc.
+dl_dep = cc.find_library('dl', required: false)
 cmocka_dep = dependency('cmocka', required: get_option('with_tests'))
 
 inc = include_directories('include', 'src')
@@ -300,7 +303,7 @@ if has_nwchem
     ['src/nwchemc.c', 'src/nwchem_embed_c_api.f90'] + nwchemc_params_sources +
     nwchemc_capabilities_sources,
     include_directories: [inc] + nwchemc_params_includes,
-    dependencies: nwchemc_params_deps + [nwchemc_apply_f_dep],
+    dependencies: nwchemc_params_deps + [nwchemc_apply_f_dep, dl_dep],
     c_args: nwchem_c_args + (builds_shared_nwchemc ? ['-DNWCHEMC_BUILDING_SHARED=1'] : []),
     fortran_args: nwchem_f90_args,
     gnu_symbol_visibility: 'hidden',
@@ -313,7 +316,7 @@ if has_nwchem
   nwchemc_consumer_deps = []
   nwchemc_consumer_link_args = []
   if not builds_shared_nwchemc
-    nwchemc_consumer_deps += nwchemc_params_deps
+    nwchemc_consumer_deps += nwchemc_params_deps + [dl_dep]
     # allow-multiple so embed ga_create_JKblocked wins over NWChem moints.
     nwchemc_consumer_link_args += nwchem_link_args + [
       '-Wl,--allow-multiple-definition',
@@ -623,7 +626,7 @@ if get_option('with_tests')
       'test_embed_config_cmocka',
       ['tests/cmocka/test_embed_config_cmocka.c', 'src/nwchemc.c'] + nwchemc_params_sources,
       include_directories: [inc] + nwchemc_params_includes,
-      dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep],
+      dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep, dl_dep],
       c_args: common_c_args + ['-DNWCHEMC_HAS_NWCHEM=1'],
       link_language: 'fortran',
     ),
@@ -683,7 +686,7 @@ if get_option('with_tests')
       'src/nwchemc.c',
     ] + nwchemc_params_sources,
     include_directories: [inc] + nwchemc_params_includes,
-    dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep],
+    dependencies: nwchemc_params_deps + [cmocka_dep, nwchemc_apply_f_dep, dl_dep],
     c_args: common_c_args + ['-DNWCHEMC_HAS_NWCHEM=1'],
     link_language: 'fortran',
   )
@@ -693,6 +696,36 @@ if get_option('with_tests')
     args: [nwchem_direct_dft_params_bin, force_input_step_a_bin],
     suite: ['cmocka', 'parser', 'coverage'],
   )
+
+  if host_machine.system() != 'windows'
+    # nwchemc as a host opens it, over the stand-in embed layer.
+    fake_nwchem_engine = shared_library(
+      'fake_nwchem_engine',
+      ['tests/fake_nwchem_embed.c', 'src/nwchemc.c'] + nwchemc_params_sources,
+      include_directories: [inc] + nwchemc_params_includes,
+      dependencies: nwchemc_params_deps + [nwchemc_apply_f_dep, dl_dep],
+      c_args: common_c_args + [
+        '-DNWCHEMC_HAS_NWCHEM=1',
+        '-DNWCHEMC_BUILDING_SHARED=1',
+      ],
+      gnu_symbol_visibility: 'hidden',
+      link_language: 'fortran',
+      install: false,
+    )
+    test(
+      'engine-path',
+      executable(
+        'test_engine_path',
+        ['tests/test_engine_path.c'] + nwchemc_params_sources,
+        include_directories: [inc] + nwchemc_params_includes,
+        dependencies: nwchemc_params_deps + [cmocka_dep, dl_dep],
+        c_args: common_c_args,
+      ),
+      args: [fake_nwchem_engine.full_path(), meson.current_build_dir()],
+      depends: fake_nwchem_engine,
+      suite: ['cmocka', 'abi', 'coverage'],
+    )
+  endif
 
   test(
     'params-render-cmocka',
@@ -726,7 +759,7 @@ if get_option('with_tests')
       nwchem_dlclose_test = executable(
         'test_nwchem_dlclose',
         'tests/test_nwchem_dlclose.c',
-        dependencies: cc.find_library('dl', required: true),
+        dependencies: dl_dep,
         c_args: common_c_args,
       )
       test(
@@ -1690,8 +1723,8 @@ if get_option('with_tests')
         'tools/nwchemc_mpi_force_timer.c',
         dependencies: [
           mpi_c_dep,
-          cc.find_library('dl', required: true),
-          cc.find_library('m', required: false),
+          dl_dep,
+          math_dep,
         ],
         install: false,
       )

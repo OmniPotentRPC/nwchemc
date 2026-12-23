@@ -320,9 +320,6 @@ def main() -> int:
             errors.append(f"options.org extra ABI table rows: {sorted(extra_doc_abi)}")
         for name in sorted(schema_fields):
             if f"~{name}~" not in options_doc and f"| ~{name}~" not in options_doc:
-                # enginePath may be embed-only; still require intern row (checked above)
-                if name == "enginePath":
-                    continue
                 errors.append(f"options.org missing documented field ~{name}~")
         for kind in sorted(schema_stanzas):
             # stanza kinds appear as section titles or intern ids

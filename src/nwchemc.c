@@ -1,4 +1,7 @@
-#define _POSIX_C_SOURCE 200112L
+/* setenv is POSIX. dladdr and RTLD_NOLOAD are extensions that glibc and macOS
+ * declare under these names. */
+#define _GNU_SOURCE
+#define _DARWIN_C_SOURCE
 
 #include "nwchemc.h"
 
@@ -9,6 +12,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if !defined(_WIN32)
+#include <dlfcn.h>
+#endif
 
 #ifndef NWCHEMC_VERSION_STRING
 #define NWCHEMC_VERSION_STRING "unknown"
@@ -1767,12 +1773,48 @@ static void apply_env_hints(const struct NWChemParams *params) {
 #endif
 }
 
+/* NWChemParams.enginePath names the engine library. The host that opens that
+ * library passes the same parameters on to it, so the path is right when it
+ * leads to the library that holds this code. Any other path asks for an engine
+ * that this library is not, and the error names both. */
+static int check_engine_path(capn_text engine_path) {
+  if (engine_path.len <= 0)
+    return 0;
+
+  const char *loaded_from = "this program";
+#if !defined(_WIN32)
+  static const char here = 0;
+  Dl_info info;
+  if (dladdr(&here, &info) != 0 && info.dli_fname && info.dli_fname[0]) {
+    loaded_from = info.dli_fname;
+    /* With RTLD_NOLOAD nothing is opened. The loader returns the handle of an
+     * object that is loaded already, and one object has one handle whatever
+     * name or link leads to it. */
+    void *own = dlopen(info.dli_fname, RTLD_LAZY | RTLD_NOLOAD);
+    void *named = dlopen(engine_path.str, RTLD_LAZY | RTLD_NOLOAD);
+    const int same = own && own == named;
+    if (named)
+      dlclose(named);
+    if (own)
+      dlclose(own);
+    /* A lookup that found nothing leaves no error for the host's dlerror. */
+    (void)dlerror();
+    if (same)
+      return 0;
+  }
+#endif
+  snprintf(g_last_error, sizeof(g_last_error),
+           "enginePath is %s, but the NWChem engine in use is %s",
+           engine_path.str, loaded_from);
+  return -1;
+}
+
 static int apply_config_to_embed(NWChemParams_ptr params_root,
                                  const struct NWChemParams *params,
                                  const void *params_capnp,
                                  size_t params_capnp_size_bytes) {
   nwchemc_store_error("");
-  if (params && params->enginePath.len > 0)
+  if (params && check_engine_path(params->enginePath) != 0)
     return -1;
 
   char input_blocks[NWCHEMC_BLOCKS];
