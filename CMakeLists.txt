@@ -516,15 +516,20 @@ if(NWCHEMC_WITH_NWCHEM)
   )
   # Whole-archive legacy so ga_create_JKblocked is present even though the
   # embed objects do not reference it, and so it precedes NWChem moints.
+  # TARGET_NAME lets install(EXPORT) add the namespace inside LINK_LIBRARY; a
+  # bare name stays as it is and an installed package then asks for
+  # -lnwchemc_legacy.
+  set(NWCHEMC_WHOLE_LEGACY
+    "$<LINK_LIBRARY:WHOLE_ARCHIVE,$<TARGET_NAME:nwchemc_legacy>>")
   if(NWCHEMC_BUILD_SHARED)
     target_link_libraries(nwchemc PRIVATE
-      "$<LINK_LIBRARY:WHOLE_ARCHIVE,nwchemc_legacy>"
+      "${NWCHEMC_WHOLE_LEGACY}"
       nwchemc_params
       ${NWCHEM_LINK_ITEMS}
     )
   else()
     target_link_libraries(nwchemc PUBLIC
-      "$<LINK_LIBRARY:WHOLE_ARCHIVE,nwchemc_legacy>"
+      "${NWCHEMC_WHOLE_LEGACY}"
       nwchemc_params
       ${NWCHEM_LINK_ITEMS}
     )

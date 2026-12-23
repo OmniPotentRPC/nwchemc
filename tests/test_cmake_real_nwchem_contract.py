@@ -408,6 +408,17 @@ class CMakeRealNWChemContractTest(unittest.TestCase):
             ],
         )
 
+    def test_whole_archive_items_name_their_targets_for_the_export(self):
+        # install(EXPORT) puts the namespace on $<TARGET_NAME:...> only. A bare
+        # target name inside LINK_LIBRARY is exported as it is, and a consumer
+        # of the installed package then links -lnwchemc_legacy.
+        items = re.findall(
+            r"\$<LINK_LIBRARY:WHOLE_ARCHIVE,([^\s\"]+)>", self.text
+        )
+        self.assertTrue(items)
+        for item in items:
+            self.assertRegex(item, r"^\$<TARGET_NAME:\w+>$")
+
 
 if __name__ == "__main__":
     raise SystemExit(unittest.main())
