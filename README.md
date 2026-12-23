@@ -232,8 +232,8 @@ quadrupole, Hessian via the CLI `.hess` file)—not a reimplementation.
 names, and tolerances. Polarizability is embed-proven with a non-trivial
 magnitude gate (`nwchemc_polarizability`) but is not inventively parsed from
 energy-only CLI logs. Authoritative embed-vs-CLI runs use a real NWChem embed
-build and CLI on the same host (project practice: `rg.terra`); laptop-only CLI
-is not a substitute when claiming embed parity. Conda-forge `nwchem` is a
+build and CLI on the same host; a run of the CLI alone does not show embed
+parity. Conda-forge `nwchem` is a
 runtime executable prefix and is not interchangeable with `-Dnwchem_root` embed
 trees. Stress requires an NWChem tree linked with NWPW/PSPW.
 
