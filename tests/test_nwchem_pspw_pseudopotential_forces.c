@@ -76,6 +76,8 @@ static int teardown_nwchem(void **state) {
   return 0;
 }
 
+/* In Hartree/Bohr. Two runs of the plane-wave code stop at slightly different
+ * orbitals, and their forces differ by less than this. */
 static void assert_close_force(const char *label, int index, double actual,
                                double expected) {
   double scale = fmax(1.0, fmax(fabs(actual), fabs(expected)));
@@ -116,10 +118,9 @@ static void assert_potential_result_forces(const unsigned char *message,
     double force = capn_to_f64(capn_get64(result.forces, i));
     if (!isfinite(force))
       fail_msg("non-finite force[%d]", i);
-    if (native_forces) {
-      double expected = native_forces[i] * force_factor;
-      assert_close_force("PotentialResult.force", i, force, expected);
-    }
+    if (native_forces)
+      assert_close_force("PotentialResult.force", i, force / force_factor,
+                         native_forces[i]);
   }
 
   capn_free(&arena);
@@ -150,10 +151,9 @@ static void assert_potential_result_gradient(const unsigned char *message,
     double gradient = capn_to_f64(capn_get64(result.gradient, i));
     if (!isfinite(gradient))
       fail_msg("non-finite gradient[%d]", i);
-    if (native_gradient) {
-      double expected = native_gradient[i] * gradient_factor;
-      assert_close_force("PotentialResult.gradient", i, gradient, expected);
-    }
+    if (native_gradient)
+      assert_close_force("PotentialResult.gradient", i,
+                         gradient / gradient_factor, native_gradient[i]);
   }
 
   capn_free(&arena);
