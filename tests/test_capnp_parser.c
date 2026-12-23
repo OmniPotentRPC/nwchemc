@@ -2698,6 +2698,34 @@ static void test_parser_walks_direct_pseudopotential_capnp_entries(
   free(message);
 }
 
+/* A Bool is stored as its difference from the default. Both fields default to
+ * true, and neither occupies the lowest bit of its byte. */
+static void test_reader_returns_default_true_flags(void **state) {
+  (void)state;
+
+  struct capn arena;
+  capn_init_malloc(&arena);
+  PotentialResult_ptr result = new_PotentialResult(capn_root(&arena).seg);
+  assert_int_equal(result.p.type, CAPN_STRUCT);
+
+  struct PotentialResult view;
+  read_PotentialResult(&view, result);
+  assert_int_equal(view.embedMdPropsSkipped, 1);
+  assert_int_equal(view.forcesValid, 1);
+
+  for (int value = 0; value <= 1; ++value) {
+    view.embedMdPropsSkipped = value;
+    view.forcesValid = !value;
+    write_PotentialResult(&view, result);
+    struct PotentialResult stored;
+    read_PotentialResult(&stored, result);
+    assert_int_equal(stored.embedMdPropsSkipped, value);
+    assert_int_equal(stored.forcesValid, !value);
+  }
+
+  capn_free(&arena);
+}
+
 int main(int argc, char **argv) {
   if (argc != 31) {
     fprintf(stderr,
@@ -2760,6 +2788,7 @@ int main(int argc, char **argv) {
   g_brillouin_dos_grid_default_params_path = argv[29];
   g_compact_cells_params_path = argv[30];
   const struct CMUnitTest tests[] = {
+      cmocka_unit_test(test_reader_returns_default_true_flags),
       cmocka_unit_test(test_parser_renders_structured_input),
       cmocka_unit_test(test_parser_omits_empty_pseudopotential_block),
       cmocka_unit_test(test_parser_extracts_direct_dft_options),
