@@ -5,6 +5,35 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- towncrier release notes start -->
 
+## [1.4.0](https://github.com/OmniPotentRPC/nwchemc/tree/v1.4.0) - 2026-12-23
+
+### Added
+
+- `NWChemParams.enginePath` may name the `nwchemc` library in use, directly or through a link. The path of another library is refused, and the message names both files.
+
+### Fixed
+
+- A CMake project that links `nwchemc::nwchemc` from an installed static build no longer asks the linker for `-lnwchemc_legacy`.
+- A DFT gradient that does not converge from the orbitals of the geometry before it is repeated from the atoms, as an SCF gradient is. The second attempt had continued from the orbitals of the failed run.
+- A calculation that cannot apply its configuration says why instead of `embed config failed`. `nwchemc_last_error()` has the same text and now also covers `nwchemc_session_create()` and `nwchemc_session_create_from_config()`.
+- A process can change its configuration any number of times. Each change after a second evaluation had left one NWChem geometry open, and with five of them NWChem stopped the process with `geom_create: too many geoms`. Two sessions that take turns reached that after four turns.
+- Every `PotentialResult` with forces carries `forcesValid = true`, `forceEvalCount = 1`, and `embedMdPropsSkipped = true`, the defaults of the schema. The writer had zeroed all three, so a message with forces said that they were not valid.
+- Numbers of the typed input stanzas reach NWChem with 15 significant digits. They were written with six, which moved the point charges of a `bq` stanza by up to 5e-6 of their coordinate and rounded isotope masses, radii and tolerances.
+- Point charges and constraints of the input act in every calculation. NWChem loads them in its task driver, which the library does not use: charges had no effect on energies, forces, and Hessians, a fixed atom moved in an optimization, and a constraint spring ended the process. Next to charges or with springs a Hessian comes from central differences of gradients, because the analytic Hessian of NWChem has no terms for them.
+- Repeated CCSD calculations at one geometry no longer fail from about the fifth call on. NWChem continued each run from the amplitude file of the run before, which held NaN once a residual was exactly zero, and every later CCSD run in that directory failed. Each run starts from the MP2 amplitudes now. `set ccsd:restart logical .true.` selects the file again.
+- The `nwchemc_*_result_size_for_force_input` functions report the exact size of a `PotentialResult`. The size came from a constant that the last schema update had made 56 bytes too small, so a caller that allocated the reported size got a failed result, and a Hessian of eight or more atoms or the forces of 157 or more would have needed 16 bytes more.
+- The energy that comes with a Hessian or with frequencies belongs to the given geometry. When NWChem took differences of gradients, on `set task:numerical logical .true.` or because the method has no analytic Hessian, the calls had returned the energy of the last displaced geometry.
+- The input text of a configuration reaches NWChem complete, whatever its length. Text between 4096 and 8191 characters was cut without a message, which a `bq` stanza reached with about a hundred point charges, and longer text was refused without a reason. A stanza that cannot be written now gives a reason in `nwchemc_last_error()`.
+- The orbital files that a configuration names are used: `vectorsInput` and `vectorsOutput` of the DFT and SCF stanzas, and `vectors input` and `vectors output` in an input block. The library had replaced them by the orbital file of the permanent directory. A named start counts for the first run of a configuration, and later runs continue from the orbitals of the run before them.
+- The vendored Cap'n Proto C generator reads a `Bool` whose schema default is true from its bit. Before, the generated reader returned true for `PotentialResult.forcesValid`, `embedMdPropsSkipped`, and seven more fields whatever the message said.
+- `nwchemc_energy_gradient` and `nwchemc_set_params` apply their `NWChemParams` again when another call or a session has applied a different one since. They had compared only with the message of the last `nwchemc_energy_gradient` or `nwchemc_set_params`, and computed with the configuration of the other call.
+
+### Developer
+
+- The feature-table test expects the 1153 schema fields and 15 interface methods of the current schema.
+- `scripts/rgpot_release_gate.py` reads the registered tests with `meson introspect`. Its dry run, which the suite without NWChem calls, had configured a `build-nwchem` directory again in the environment of that suite, and the MPI test disappeared from it.
+- `test_nwchem_stress` depends on the generated schema headers, so an embed build with `-Dwith_tests=true` no longer compiles it before they exist.
+
 ## [1.3.4](https://github.com/OmniPotentRPC/nwchemc/tree/v1.3.4) - 2026-12-17
 
 ### Build System

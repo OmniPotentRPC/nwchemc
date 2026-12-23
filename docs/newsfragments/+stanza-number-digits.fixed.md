@@ -1,1 +1,0 @@
-Numbers of the typed input stanzas reach NWChem with 15 significant digits. They were written with six, which moved the point charges of a `bq` stanza by up to 5e-6 of their coordinate and rounded isotope masses, radii and tolerances.

@@ -1,1 +1,0 @@
-A calculation that cannot apply its configuration says why instead of `embed config failed`. `nwchemc_last_error()` has the same text and now also covers `nwchemc_session_create()` and `nwchemc_session_create_from_config()`.

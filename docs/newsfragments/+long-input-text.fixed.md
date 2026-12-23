@@ -1,1 +1,0 @@
-The input text of a configuration reaches NWChem complete, whatever its length. Text between 4096 and 8191 characters was cut without a message, which a `bq` stanza reached with about a hundred point charges, and longer text was refused without a reason. A stanza that cannot be written now gives a reason in `nwchemc_last_error()`.

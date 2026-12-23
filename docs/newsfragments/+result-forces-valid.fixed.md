@@ -1,1 +1,0 @@
-Every `PotentialResult` with forces carries `forcesValid = true`, `forceEvalCount = 1`, and `embedMdPropsSkipped = true`, the defaults of the schema. The writer had zeroed all three, so a message with forces said that they were not valid.

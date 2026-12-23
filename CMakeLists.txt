@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(nwchemc VERSION 1.3.4 LANGUAGES C Fortran)
+project(nwchemc VERSION 1.4.0 LANGUAGES C Fortran)
 
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/version.txt" NWCHEMC_VERSION_FILE)
 string(STRIP "${NWCHEMC_VERSION_FILE}" NWCHEMC_VERSION_FILE)

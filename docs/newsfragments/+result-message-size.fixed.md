@@ -1,1 +1,0 @@
-The `nwchemc_*_result_size_for_force_input` functions report the exact size of a `PotentialResult`. The size came from a constant that the last schema update had made 56 bytes too small, so a caller that allocated the reported size got a failed result, and a Hessian of eight or more atoms or the forces of 157 or more would have needed 16 bytes more.

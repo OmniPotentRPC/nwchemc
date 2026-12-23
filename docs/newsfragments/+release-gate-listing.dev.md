@@ -1,1 +1,0 @@
-`scripts/rgpot_release_gate.py` reads the registered tests with `meson introspect`. Its dry run, which the suite without NWChem calls, had configured a `build-nwchem` directory again in the environment of that suite, and the MPI test disappeared from it.

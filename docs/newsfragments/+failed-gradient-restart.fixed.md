@@ -1,1 +1,0 @@
-A DFT gradient that does not converge from the orbitals of the geometry before it is repeated from the atoms, as an SCF gradient is. The second attempt had continued from the orbitals of the failed run.

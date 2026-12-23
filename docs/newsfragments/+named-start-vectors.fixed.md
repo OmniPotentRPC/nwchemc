@@ -1,1 +1,0 @@
-The orbital files that a configuration names are used: `vectorsInput` and `vectorsOutput` of the DFT and SCF stanzas, and `vectors input` and `vectors output` in an input block. The library had replaced them by the orbital file of the permanent directory. A named start counts for the first run of a configuration, and later runs continue from the orbitals of the run before them.

@@ -1,1 +1,0 @@
-The energy that comes with a Hessian or with frequencies belongs to the given geometry. When NWChem took differences of gradients, on `set task:numerical logical .true.` or because the method has no analytic Hessian, the calls had returned the energy of the last displaced geometry.
