@@ -1300,12 +1300,13 @@ NWCHEMC_API const char *nwchemc_version(void);
 NWCHEMC_API int nwchemc_abi_version(void);
 
 /**
- * @brief Diagnostic message for the most recent int-returning configuration
- *        call on this thread.
+ * @brief Diagnostic message for the most recent configuration on this thread.
  *
  * Covers `nwchemc_set_params()`, `nwchemc_configure()`, and the session
- * setup entry points, which report failure as a bare -1. Returns an empty
- * string when the last such call succeeded.
+ * setup entry points, which report failure as a bare -1 or a null session. A
+ * calculation that cannot apply its configuration puts the same text into its
+ * result message. Returns an empty string when the last configuration
+ * succeeded.
  */
 NWCHEMC_API const char *nwchemc_last_error(void);
 

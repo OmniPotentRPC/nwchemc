@@ -3130,7 +3130,37 @@ static void test_common_overlay_rejects_unlowered_fields(void **state) {
   assert_int_not_equal(nwchemc_configure(config, config_size), 0);
   assert_non_null(strstr(nwchemc_last_error(), "vanDerWaalsMethod"));
   assert_int_equal(g_set_config_calls, 0);
+
+  /* A session also needs the nwchem arm, which this message leaves out. */
+  const char reason[] = "PotentialConfig holds no NWChem parameters";
+  assert_null(nwchemc_session_create_from_config(config, config_size));
+  assert_string_equal(nwchemc_last_error(), reason);
+  const double positions_ang[3] = {0.0, 0.0, 0.0};
+  const int atomic_numbers[1] = {2};
+  NWChemCResult status = nwchemc_energy_from_config(
+      1, positions_ang, atomic_numbers, config, config_size);
+  assert_int_equal(status.ok, 0);
+  assert_string_equal(status.message, reason);
   free(config);
+}
+
+static void test_failed_session_setup_states_its_reason(void **state) {
+  (void)state;
+  reset_embed_captures();
+  assert_null(nwchemc_session_create(NULL, 0));
+  assert_string_equal(nwchemc_last_error(), "invalid session params arguments");
+  const unsigned char no_message[8] = {0};
+  assert_null(nwchemc_session_create_from_config(no_message, 3));
+  assert_string_equal(nwchemc_last_error(), "PotentialConfig parse failed");
+
+  size_t message_size = 0;
+  unsigned char *message = read_file(g_config_options_path, &message_size);
+  assert_non_null(message);
+  NWChemCSession *session = nwchemc_session_create(message, message_size);
+  assert_non_null(session);
+  assert_string_equal(nwchemc_last_error(), "");
+  nwchemc_session_destroy(session);
+  free(message);
 }
 
 static void test_configure_accepts_potential_config_nwchem(void **state) {
@@ -7625,6 +7655,7 @@ int main(int argc, char **argv) {
       cmocka_unit_test(test_common_overlay_lowers_before_native),
       cmocka_unit_test(test_common_overlay_planewave_kmesh_and_cutoff),
       cmocka_unit_test(test_common_overlay_rejects_unlowered_fields),
+      cmocka_unit_test(test_failed_session_setup_states_its_reason),
       cmocka_unit_test(test_configure_accepts_potential_config_nwchem),
       cmocka_unit_test(test_engine_path_is_rejected_before_embed_config),
       cmocka_unit_test(test_session_create_from_config_applies_nwchem),

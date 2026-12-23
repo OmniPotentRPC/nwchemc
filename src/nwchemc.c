@@ -4,11 +4,17 @@
 
 #include "nwchemc_params.h"
 
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 #ifndef NWCHEMC_VERSION_STRING
 #define NWCHEMC_VERSION_STRING "unknown"
 #endif
 
-/* Diagnostic channel for the int-returning configuration entry points. */
+/* Diagnostic channel of the configuration entry points. */
 static _Thread_local char g_last_error[512];
 
 static void nwchemc_store_error(const char *msg) {
@@ -17,13 +23,18 @@ static void nwchemc_store_error(const char *msg) {
 
 const char *nwchemc_last_error(void) { return g_last_error; }
 
-#include <limits.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-
 #ifdef NWCHEMC_HAS_NWCHEM
+
+/* The text for a failure of a callee that may have stored its own reason. */
+static void nwchemc_store_default_error(const char *msg) {
+  if (!g_last_error[0])
+    nwchemc_store_error(msg);
+}
+
+/* What a calculation reports when its configuration cannot be applied. */
+static const char *config_failure(void) {
+  return g_last_error[0] ? g_last_error : "embed config failed";
+}
 
 extern void nwchemc_embed_init(void);
 extern int nwchemc_embed_available(void);
@@ -1760,6 +1771,7 @@ static int apply_config_to_embed(NWChemParams_ptr params_root,
                                  const struct NWChemParams *params,
                                  const void *params_capnp,
                                  size_t params_capnp_size_bytes) {
+  nwchemc_store_error("");
   if (params && params->enginePath.len > 0)
     return -1;
 
@@ -4901,7 +4913,7 @@ int nwchemc_set_params(const void *params_capnp,
   read_NWChemParams(&params, params_root);
   if (apply_config_to_embed(params_root, &params, params_capnp,
                             params_capnp_size_bytes) != 0) {
-    nwchemc_store_error("apply NWChemParams to embed failed");
+    nwchemc_store_default_error("apply NWChemParams to embed failed");
     nwchemc_params_release(&arena);
     return -1;
   }
@@ -4944,7 +4956,7 @@ NWChemCResult nwchemc_energy_gradient(
     if (apply_config_to_embed(params_root, &params, params_capnp,
                               params_capnp_size_bytes) != 0) {
       nwchemc_params_release(&arena);
-      snprintf(r.message, sizeof(r.message), "embed config failed");
+      snprintf(r.message, sizeof(r.message), "%s", config_failure());
       return r;
     }
     g_active_session = NULL;
@@ -4998,7 +5010,7 @@ NWChemCResult nwchemc_energy(
   if (apply_config_to_embed(params_root, &params, params_capnp,
                             params_capnp_size_bytes) != 0) {
     nwchemc_params_release(&arena);
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   g_active_session = NULL;
@@ -5066,7 +5078,7 @@ NWChemCResult nwchemc_hessian(
   if (apply_config_to_embed(params_root, &params, params_capnp,
                             params_capnp_size_bytes) != 0) {
     nwchemc_params_release(&arena);
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   g_active_session = NULL;
@@ -5123,7 +5135,7 @@ NWChemCResult nwchemc_dipole(
   if (apply_config_to_embed(params_root, &params, params_capnp,
                             params_capnp_size_bytes) != 0) {
     nwchemc_params_release(&arena);
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   g_active_session = NULL;
@@ -5177,7 +5189,7 @@ NWChemCResult nwchemc_polarizability(
   if (apply_config_to_embed(params_root, &params, params_capnp,
                             params_capnp_size_bytes) != 0) {
     nwchemc_params_release(&arena);
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   g_active_session = NULL;
@@ -5230,7 +5242,7 @@ NWChemCResult nwchemc_quadrupole(
   if (apply_config_to_embed(params_root, &params, params_capnp,
                             params_capnp_size_bytes) != 0) {
     nwchemc_params_release(&arena);
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   g_active_session = NULL;
@@ -5272,7 +5284,7 @@ NWChemCResult nwchemc_stress(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_stress(session, n_atoms, positions_ang, atomic_numbers,
@@ -5309,7 +5321,7 @@ NWChemCResult nwchemc_optimize(
   if (apply_config_to_embed(params_root, &params, params_capnp,
                             params_capnp_size_bytes) != 0) {
     nwchemc_params_release(&arena);
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   g_active_session = NULL;
@@ -5363,7 +5375,7 @@ NWChemCResult nwchemc_frequencies(
   if (apply_config_to_embed(params_root, &params, params_capnp,
                             params_capnp_size_bytes) != 0) {
     nwchemc_params_release(&arena);
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   g_active_session = NULL;
@@ -5438,7 +5450,7 @@ NWChemCResult nwchemc_energy_gradient_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_energy_gradient(
       session, n_atoms, positions_ang, atomic_numbers, grad_h_bohr);
   nwchemc_session_destroy(session);
@@ -5456,7 +5468,7 @@ NWChemCResult nwchemc_energy_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r =
       nwchemc_session_energy(session, n_atoms, positions_ang, atomic_numbers);
   nwchemc_session_destroy(session);
@@ -5476,7 +5488,7 @@ NWChemCResult nwchemc_energy_forces_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_energy_forces(
       session, n_atoms, positions_ang, atomic_numbers, forces_h_bohr);
   nwchemc_session_destroy(session);
@@ -5496,7 +5508,7 @@ NWChemCResult nwchemc_hessian_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_hessian(
       session, n_atoms, positions_ang, atomic_numbers, hessian_h_bohr2);
   nwchemc_session_destroy(session);
@@ -5516,7 +5528,7 @@ NWChemCResult nwchemc_dipole_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_dipole(
       session, n_atoms, positions_ang, atomic_numbers, dipole_au);
   nwchemc_session_destroy(session);
@@ -5536,7 +5548,7 @@ NWChemCResult nwchemc_polarizability_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_polarizability(
       session, n_atoms, positions_ang, atomic_numbers, polarizability_au);
   nwchemc_session_destroy(session);
@@ -5556,7 +5568,7 @@ NWChemCResult nwchemc_quadrupole_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_quadrupole(
       session, n_atoms, positions_ang, atomic_numbers, quadrupole_au);
   nwchemc_session_destroy(session);
@@ -5576,7 +5588,7 @@ NWChemCResult nwchemc_stress_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_stress(
       session, n_atoms, positions_ang, atomic_numbers, stress_au);
   nwchemc_session_destroy(session);
@@ -5596,7 +5608,7 @@ NWChemCResult nwchemc_optimize_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_optimize(
       session, n_atoms, positions_ang, atomic_numbers, optimized_positions_ang);
   nwchemc_session_destroy(session);
@@ -5616,7 +5628,7 @@ NWChemCResult nwchemc_frequencies_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session)
-    return coordinate_config_fail("embed config failed");
+    return coordinate_config_fail(config_failure());
   NWChemCResult r = nwchemc_session_frequencies(
       session, n_atoms, positions_ang, atomic_numbers, frequencies_cm1,
       intensities_au);
@@ -6248,7 +6260,7 @@ int nwchemc_configure(const void *config_capnp,
   if (rc == 0)
     g_active_session = NULL;
   else
-    nwchemc_store_error("apply PotentialConfig to embed failed");
+    nwchemc_store_default_error("apply PotentialConfig to embed failed");
   nwchemc_params_release(&arena);
   return rc == 0 ? 0 : -1;
 }
@@ -6295,10 +6307,12 @@ static int session_install_params(NWChemCSession *session,
 }
 
 static int session_apply_config(NWChemCSession *session) {
+  if (session && session->has_params && session->configured &&
+      g_active_session == session)
+    return 0;
+  nwchemc_store_error("");
   if (!session || !session->has_params)
     return -1;
-  if (session->configured && g_active_session == session)
-    return 0;
   if (apply_common_bytes_to_embed(session->common_bytes,
                                   session->common_size) != 0) {
     session->configured = 0;
@@ -6359,14 +6373,20 @@ static int force_input_electronic_state(NWChemCSession *session,
 
 NWChemCSession *nwchemc_session_create(const void *params_capnp,
                                        size_t params_capnp_size_bytes) {
-  if (!params_capnp || params_capnp_size_bytes == 0)
+  nwchemc_store_error("");
+  if (!params_capnp || params_capnp_size_bytes == 0) {
+    nwchemc_store_error("invalid session params arguments");
     return NULL;
+  }
   NWChemCSession *session =
       (NWChemCSession *)calloc(1, sizeof(NWChemCSession));
-  if (!session)
+  if (!session) {
+    nwchemc_store_error("out of memory for a session");
     return NULL;
+  }
   if (session_install_params(session, params_capnp, params_capnp_size_bytes) !=
       0) {
+    nwchemc_store_default_error("installing session params failed");
     free(session);
     return NULL;
   }
@@ -6376,16 +6396,20 @@ NWChemCSession *nwchemc_session_create(const void *params_capnp,
 NWChemCSession *
 nwchemc_session_create_from_config(const void *config_capnp,
                                    size_t config_capnp_size_bytes) {
+  nwchemc_store_error("");
   struct capn arena;
   NWChemParams_ptr params_root;
   CommonMethodSpec_ptr common_root;
   int is_none = 0;
   if (potential_config_nwchem_root(config_capnp, config_capnp_size_bytes,
                                    &arena, &params_root, &is_none,
-                                   &common_root) != 0)
+                                   &common_root) != 0) {
+    nwchemc_store_error("PotentialConfig parse failed");
     return NULL;
+  }
   if (is_none) {
     nwchemc_params_release(&arena);
+    nwchemc_store_error("PotentialConfig holds no NWChem parameters");
     return NULL;
   }
   unsigned char *common_bytes = NULL;
@@ -6393,6 +6417,7 @@ nwchemc_session_create_from_config(const void *config_capnp,
   if (common_root.p.type == CAPN_STRUCT &&
       write_ptr_root_flat(common_root.p, &common_bytes, &common_size) != 0) {
     nwchemc_params_release(&arena);
+    nwchemc_store_error("common overlay serialization failed");
     return NULL;
   }
 
@@ -6402,6 +6427,7 @@ nwchemc_session_create_from_config(const void *config_capnp,
                                     &params_size) != 0) {
     free(common_bytes);
     nwchemc_params_release(&arena);
+    nwchemc_store_error("NWChemParams serialization failed");
     return NULL;
   }
   nwchemc_params_release(&arena);
@@ -6411,11 +6437,13 @@ nwchemc_session_create_from_config(const void *config_capnp,
   if (!session) {
     free(common_bytes);
     free(params_bytes);
+    nwchemc_store_error("out of memory for a session");
     return NULL;
   }
   session->common_bytes = common_bytes;
   session->common_size = common_size;
   if (session_install_params(session, params_bytes, params_size) != 0) {
+    nwchemc_store_default_error("installing session params failed");
     free(params_bytes);
     session_clear_common(session);
     free(session);
@@ -6441,7 +6469,7 @@ int nwchemc_session_set_params(NWChemCSession *session,
   int rc = session_install_params(session, params_capnp,
                                   params_capnp_size_bytes);
   if (rc != 0)
-    nwchemc_store_error("installing session params failed");
+    nwchemc_store_default_error("installing session params failed");
   return rc;
 }
 
@@ -6494,6 +6522,7 @@ int nwchemc_session_configure(NWChemCSession *session,
                                     &params_size) != 0) {
     free(common_bytes);
     nwchemc_params_release(&arena);
+    nwchemc_store_error("NWChemParams serialization failed");
     return -1;
   }
   nwchemc_params_release(&arena);
@@ -6501,6 +6530,8 @@ int nwchemc_session_configure(NWChemCSession *session,
   session->common_bytes = common_bytes;
   session->common_size = common_size;
   int rc = session_install_params(session, params_bytes, params_size);
+  if (rc != 0)
+    nwchemc_store_default_error("installing session params failed");
   free(params_bytes);
   return rc;
 }
@@ -6552,7 +6583,7 @@ static NWChemCResult session_energy_gradient_cell(NWChemCSession *session,
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -6606,7 +6637,7 @@ static NWChemCResult session_energy_only_cell(NWChemCSession *session,
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -6691,7 +6722,7 @@ static NWChemCResult session_dipole_cell(NWChemCSession *session, int n_atoms,
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -6752,7 +6783,7 @@ static NWChemCResult session_polarizability_cell(
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -6813,7 +6844,7 @@ static NWChemCResult session_quadrupole_cell(
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -6875,7 +6906,7 @@ static NWChemCResult session_stress_cell(NWChemCSession *session, int n_atoms,
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -6936,7 +6967,7 @@ static NWChemCResult session_optimize_cell(
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -6999,7 +7030,7 @@ static NWChemCResult session_frequencies_cell(
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -7492,7 +7523,7 @@ static NWChemCResult calculate_config_result(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = session_fn(session, force_input_capnp, force_input_capnp_size_bytes,
@@ -7535,7 +7566,7 @@ NWChemCResult nwchemc_calculate_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_result(
@@ -7619,7 +7650,7 @@ NWChemCResult nwchemc_calculate_energy_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_energy_result(
@@ -7669,7 +7700,7 @@ NWChemCResult nwchemc_calculate_forces(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_forces(
@@ -7704,7 +7735,7 @@ NWChemCResult nwchemc_calculate_forces_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_forces(
@@ -7739,7 +7770,7 @@ NWChemCResult nwchemc_calculate_gradient(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_gradient(
@@ -7774,7 +7805,7 @@ NWChemCResult nwchemc_calculate_gradient_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_gradient(
@@ -7808,7 +7839,7 @@ NWChemCResult nwchemc_calculate_energy(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_energy(
@@ -7841,7 +7872,7 @@ NWChemCResult nwchemc_calculate_energy_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_energy(
@@ -8046,7 +8077,7 @@ NWChemCResult nwchemc_calculate_gradient_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_gradient_result(
@@ -8236,7 +8267,7 @@ static NWChemCResult session_hessian_cell(NWChemCSession *session, int n_atoms,
     return r;
   }
   if (session_apply_config(session) != 0) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   ensure_init();
@@ -9314,7 +9345,7 @@ NWChemCResult nwchemc_calculate_hessian_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_hessian_result(
@@ -9369,7 +9400,7 @@ NWChemCResult nwchemc_calculate_hessian(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_hessian(
@@ -9409,7 +9440,7 @@ NWChemCResult nwchemc_calculate_hessian_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_hessian(
@@ -9444,7 +9475,7 @@ NWChemCResult nwchemc_calculate_dipole(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_dipole(
@@ -9480,7 +9511,7 @@ NWChemCResult nwchemc_calculate_dipole_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_dipole(
@@ -9522,7 +9553,7 @@ NWChemCResult nwchemc_calculate_dipole_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_dipole_result(
@@ -9573,7 +9604,7 @@ NWChemCResult nwchemc_calculate_polarizability(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_polarizability(
@@ -9609,7 +9640,7 @@ NWChemCResult nwchemc_calculate_polarizability_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_polarizability(
@@ -9651,7 +9682,7 @@ NWChemCResult nwchemc_calculate_polarizability_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_polarizability_result(
@@ -9702,7 +9733,7 @@ NWChemCResult nwchemc_calculate_quadrupole(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_quadrupole(
@@ -9738,7 +9769,7 @@ NWChemCResult nwchemc_calculate_quadrupole_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_quadrupole(
@@ -9780,7 +9811,7 @@ NWChemCResult nwchemc_calculate_quadrupole_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_quadrupole_result(
@@ -9831,7 +9862,7 @@ NWChemCResult nwchemc_calculate_stress(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_stress(
@@ -9867,7 +9898,7 @@ NWChemCResult nwchemc_calculate_stress_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_stress(
@@ -9909,7 +9940,7 @@ NWChemCResult nwchemc_calculate_stress_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_stress_result(
@@ -9959,7 +9990,7 @@ NWChemCResult nwchemc_calculate_optimize(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_optimize(
@@ -9994,7 +10025,7 @@ NWChemCResult nwchemc_calculate_optimize_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_optimize(
@@ -10037,7 +10068,7 @@ NWChemCResult nwchemc_calculate_optimize_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_optimize_result(
@@ -10157,7 +10188,7 @@ NWChemCResult nwchemc_calculate_frequencies_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_frequencies(
@@ -10187,7 +10218,7 @@ NWChemCResult nwchemc_calculate_frequencies_detail_from_config(
   NWChemCSession *session =
       nwchemc_session_create_from_config(config_capnp, config_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_frequencies_detail(
@@ -10233,7 +10264,7 @@ NWChemCResult nwchemc_calculate_frequencies_result(
   NWChemCSession *session =
       nwchemc_session_create(params_capnp, params_capnp_size_bytes);
   if (!session) {
-    snprintf(r.message, sizeof(r.message), "embed config failed");
+    snprintf(r.message, sizeof(r.message), "%s", config_failure());
     return r;
   }
   r = nwchemc_session_calculate_frequencies_result(
