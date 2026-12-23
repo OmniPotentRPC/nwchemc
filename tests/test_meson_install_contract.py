@@ -2,6 +2,7 @@
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -361,6 +362,41 @@ class MesonInstallContractTest(unittest.TestCase):
             with self.subTest(name=name):
                 if token in f" {result.stdout}":
                     self.assertIn(name, result.stdout)
+
+    def test_rgpot_release_gate_dry_run_only_reads_the_build_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            calls = Path(directory) / "calls.txt"
+            meson = Path(directory) / "meson"
+            meson.write_text(
+                f"#!{sys.executable}\n"
+                "import json, sys\n"
+                f"with open({str(calls)!r}, 'a') as log:\n"
+                "    print(*sys.argv[1:], file=log)\n"
+                "print(json.dumps([{'name': 'nwchem-hessian'}, {'name': 'other'}]))\n",
+                encoding="utf-8",
+            )
+            meson.chmod(0o755)
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(RGPOT_RELEASE_GATE),
+                    "--meson",
+                    str(meson),
+                    "--build-dir",
+                    "build-nwchem",
+                    "--dry-run",
+                ],
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(result.stdout.endswith(" 1 nwchem-hessian\n"))
+            self.assertEqual(
+                calls.read_text(encoding="utf-8"),
+                "introspect --tests build-nwchem\n",
+            )
 
 
 if __name__ == "__main__":
