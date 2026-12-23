@@ -1710,6 +1710,14 @@ static size_t g_applied_params_size = 0;
 static int g_cached_charge = 0;
 static int g_cached_mult = 1;
 
+/* The embed layer holds one configuration. Whatever changes it calls this
+ * first, so that neither a remembered message nor a session counts as applied
+ * any more, also when the change fails. */
+static void forget_applied_config(void) {
+  g_applied_params_size = 0;
+  g_active_session = NULL;
+}
+
 static int params_blob_matches_applied(const void *params_capnp,
                                        size_t params_capnp_size_bytes) {
   if (!params_capnp || params_capnp_size_bytes == 0 || !g_applied_params_blob ||
@@ -4453,9 +4461,9 @@ static int apply_config_to_embed(NWChemParams_ptr params_root,
 
   apply_env_hints(params);
   ensure_init();
+  forget_applied_config();
   if (nwchemc_embed_reset_rtdb() != 0)
     return -1;
-  g_active_session = NULL;
   int ch = params->charge;
   int mult = params->multiplicity > 0 ? params->multiplicity : 1;
   /* All exploded-setter families: Fortran capnp-fortran decode from wire
@@ -5917,6 +5925,7 @@ static int overlay_set_rtdb_double(const char *key, double value) {
 static int apply_common_to_embed(CommonMethodSpec_ptr common_root) {
   if (common_root.p.type != CAPN_STRUCT)
     return 0;
+  forget_applied_config();
   struct CommonMethodSpec c;
   memset(&c, 0, sizeof(c));
   read_CommonMethodSpec(&c, common_root);
@@ -10341,7 +10350,7 @@ int nwchemc_available(void) {
 }
 
 void nwchemc_finalize(void) {
-  g_active_session = NULL;
+  forget_applied_config();
   if (!g_initialized)
     return;
   nwchemc_embed_finalize();

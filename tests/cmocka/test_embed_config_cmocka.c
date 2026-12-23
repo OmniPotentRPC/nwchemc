@@ -4174,6 +4174,63 @@ static void test_session_reapplies_after_one_shot_config(void **state) {
   free(message);
 }
 
+static void test_energy_gradient_applies_its_message_after_another_one(
+    void **state) {
+  (void)state;
+  size_t size = 0;
+  size_t other_size = 0;
+  unsigned char *message = read_file(g_params_path, &size);
+  unsigned char *other = make_params_with_engine_path("", &other_size);
+  assert_non_null(message);
+  assert_non_null(other);
+  const double positions[3] = {0.0, 0.0, 0.0};
+  const int atomic_numbers[1] = {1};
+  double gradient[3] = {0.0, 0.0, 0.0};
+
+  assert_int_equal(nwchemc_set_params(other, other_size), 0);
+  reset_embed_captures();
+  /* A message is applied once for equal calls in a row. */
+  for (int call = 0; call < 2; ++call) {
+    assert_int_equal(nwchemc_energy_gradient(1, positions, atomic_numbers,
+                                             message, size, gradient)
+                         .ok,
+                     1);
+    assert_int_equal(g_reset_rtdb_calls, 1);
+  }
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "dft");
+
+  /* The energy call and the session apply another one. */
+  assert_int_equal(
+      nwchemc_energy(1, positions, atomic_numbers, other, other_size).ok, 1);
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "scf");
+  assert_int_equal(nwchemc_energy_gradient(1, positions, atomic_numbers,
+                                           message, size, gradient)
+                       .ok,
+                   1);
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "dft");
+
+  NWChemCSession *session = nwchemc_session_create(other, other_size);
+  assert_non_null(session);
+  assert_int_equal(nwchemc_set_params(message, size), 0);
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "dft");
+
+  /* The session applies its own again. */
+  assert_int_equal(nwchemc_session_energy_gradient(session, 1, positions,
+                                                   atomic_numbers, gradient)
+                       .ok,
+                   1);
+  refresh_applied_from_embed();
+  assert_string_equal(g_theory, "scf");
+
+  nwchemc_session_destroy(session);
+  free(other);
+  free(message);
+}
+
 static void test_session_set_params_replaces_before_topology(void **state) {
   (void)state;
   reset_embed_captures();
@@ -7673,6 +7730,8 @@ int main(int argc, char **argv) {
           test_embed_config_promotes_brillouin_monkhorst_default),
       cmocka_unit_test(test_session_reuses_config_across_geometry_steps),
       cmocka_unit_test(test_session_reapplies_after_one_shot_config),
+      cmocka_unit_test(
+          test_energy_gradient_applies_its_message_after_another_one),
       cmocka_unit_test(test_session_set_params_replaces_before_topology),
       cmocka_unit_test(test_session_rejects_param_replacement_after_topology),
       cmocka_unit_test(test_session_calculate_forces_accepts_force_input_steps),
