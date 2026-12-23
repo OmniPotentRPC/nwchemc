@@ -201,6 +201,8 @@ static void test_pspw_stress_from_config(void **state) {
       fail_msg("non-finite stress[%d]", i);
   }
 
+  // The coordinate calls take no cell. The configuration names the cell of the
+  // ForceInput, so they evaluate the same crystal.
   double coordinate_stress[9] = {0.0, 0.0, 0.0, 0.0, 0.0,
                                  0.0, 0.0, 0.0, 0.0};
   NWChemCResult coordinate_status = nwchemc_stress_from_config(
@@ -209,11 +211,11 @@ static void test_pspw_stress_from_config(void **state) {
   if (!coordinate_status.ok)
     fail_msg("nwchemc_stress_from_config failed: %s",
              coordinate_status.message);
-  assert_true(isfinite(coordinate_status.energy_h));
-  for (int i = 0; i < 9; ++i) {
-    if (!isfinite(coordinate_stress[i]))
-      fail_msg("non-finite coordinate_stress[%d]", i);
-  }
+  assert_close_relative("coordinate energy", 0, coordinate_status.energy_h,
+                        raw_status.energy_h);
+  for (int i = 0; i < 9; ++i)
+    assert_close_relative("coordinate stress", i, coordinate_stress[i],
+                          stress[i]);
 
   size_t result_capacity =
       nwchemc_stress_result_size_for_force_input(force_input, force_input_size);
@@ -279,11 +281,12 @@ static void test_pspw_stress_from_config(void **state) {
   if (!session_coordinate_status.ok)
     fail_msg("nwchemc_session_stress failed: %s",
              session_coordinate_status.message);
-  assert_true(isfinite(session_coordinate_status.energy_h));
-  for (int i = 0; i < 9; ++i) {
-    if (!isfinite(session_coordinate_stress[i]))
-      fail_msg("non-finite session_coordinate_stress[%d]", i);
-  }
+  assert_close_relative("session coordinate energy", 0,
+                        session_coordinate_status.energy_h,
+                        raw_status.energy_h);
+  for (int i = 0; i < 9; ++i)
+    assert_close_relative("session coordinate stress", i,
+                          session_coordinate_stress[i], stress[i]);
 
   double session_stress[9] = {0.0, 0.0, 0.0, 0.0, 0.0,
                               0.0, 0.0, 0.0, 0.0};
