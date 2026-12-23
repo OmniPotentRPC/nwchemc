@@ -182,7 +182,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -237,7 +237,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -293,7 +293,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -349,7 +349,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -405,7 +405,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -461,7 +461,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -517,7 +517,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -575,7 +575,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -639,7 +639,7 @@ module nwchem_embed_c_api
       integer, intent(in) :: has_cell
       character(len=64), intent(in) :: basis_name
       character(len=64), intent(in) :: theory_name, scf_type
-      character(len=4096), intent(in) :: input_blocks
+      character(len=*), intent(in) :: input_blocks
       integer, intent(in) :: charge, mult
       integer, intent(in) :: dft_direct, dft_smear_on, dft_smear_spinset
       integer, intent(in) :: scf_has_options, scf_maxiter
@@ -679,6 +679,7 @@ contains
   !> Ensure GA/MA/RTDB once; safe to call repeatedly from C.
   subroutine nwchemc_embed_init() bind(C, name='nwchemc_embed_init')
     integer :: ok, owns_mpi
+    if (.not. allocated(applied_input_blocks)) applied_input_blocks = ' '
     if (rtdb_ready) return
     if (runtime_finalized) return
     if (.not. ga_ready) then
@@ -780,7 +781,7 @@ contains
     integer(c_int), intent(in), value :: input_len
     integer(c_int) :: rc
     character(len=64) :: bstr, tstr, sstr
-    character(len=4096) :: iblocks
+    character(len=max(1, int(input_len))) :: iblocks
 
     rc = -1_c_int
     call nwchemc_embed_init()

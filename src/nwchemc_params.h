@@ -4,7 +4,10 @@
 
 #include <stddef.h>
 
+/* First size of the buffer for the rendered input text. It grows for a longer
+ * text, up to NWCHEMC_BLOCKS_MAX. */
 #define NWCHEMC_BLOCKS 8192
+#define NWCHEMC_BLOCKS_MAX (NWCHEMC_BLOCKS << 12)
 #define NWCHEMC_DRIVER_TOLERANCE_NONE 0
 #define NWCHEMC_DRIVER_TOLERANCE_TIGHT 1
 #define NWCHEMC_DRIVER_TOLERANCE_LOOSE 2

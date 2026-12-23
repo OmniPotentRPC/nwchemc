@@ -52,7 +52,9 @@ module nwchemc_embed_apply_params_mod
   character(len=64), save :: applied_basis = 'sto-3g'
   character(len=64), save :: applied_theory = 'scf'
   character(len=64), save :: applied_scf_type = 'rhf'
-  character(len=4096), save :: applied_input_blocks = ' '
+  ! As long as the text of the configuration. nwchemc_embed_init allocates it
+  ! before the first evaluation.
+  character(len=:), allocatable, save :: applied_input_blocks
   ! int64: NWChem F77 embed is built with -fdefault-integer-8; keep applied_*
   ! kind-stable independent of whether this TU also uses default-integer-8.
   integer(int64), save :: applied_charge = 0_int64
@@ -220,7 +222,8 @@ contains
     rc = -1_c_int
     call reset_applied_state()
     if (input_blocks_len > 0) then
-      n = min(int(input_blocks_len), len(applied_input_blocks))
+      n = int(input_blocks_len)
+      applied_input_blocks = repeat(' ', n)
       do ib = 1, n
         if (input_blocks(ib) == c_null_char) exit
         applied_input_blocks(ib:ib) = input_blocks(ib)
@@ -656,6 +659,8 @@ contains
     character(kind=c_char), intent(out) :: blocks(*)
     integer(c_int), intent(in), value :: blocks_len
     integer(c_int) :: rc
+    rc = -1_c_int
+    if (.not. allocated(applied_input_blocks)) return
     call f_to_c_chars(applied_input_blocks, blocks, blocks_len)
     rc = 0_c_int
   end function nwchemc_embed_get_input_blocks

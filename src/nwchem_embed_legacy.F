@@ -208,7 +208,7 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -337,7 +337,7 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -506,7 +506,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -652,7 +652,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -886,7 +886,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -1094,7 +1094,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -1251,7 +1251,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -1429,7 +1429,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)
@@ -1655,7 +1655,7 @@ C        atomic guess before reporting failure.
       character*64 theory_name
       character*64 scf_type
       character*64 brillouin_zone_name
-      character*4096 input_blocks
+      character*(*) input_blocks
       character*16 psp_elements(*)
       character*256 psp_names(*)
       character*128 set_keys(*)

@@ -1817,23 +1817,30 @@ static int check_engine_path(capn_text engine_path) {
   return -1;
 }
 
-static int apply_config_to_embed(NWChemParams_ptr params_root,
-                                 const struct NWChemParams *params,
-                                 const void *params_capnp,
-                                 size_t params_capnp_size_bytes) {
-  nwchemc_store_error("");
-  if (params && check_engine_path(params->enginePath) != 0)
-    return -1;
+/* The input text of a configuration, without the fields that go to NWChem
+ * through the RTDB or a direct call. NULL when it cannot be written; the
+ * caller frees it. */
+static char *render_embed_input_text(NWChemParams_ptr params_root) {
+  for (size_t size = NWCHEMC_BLOCKS; size <= NWCHEMC_BLOCKS_MAX; size *= 4) {
+    char *text = malloc(size);
+    if (!text)
+      return NULL;
+    if (nwchemc_params_render_embed_input_blocks(params_root, text, size) == 0)
+      return text;
+    free(text);
+  }
+  return NULL;
+}
 
-  char input_blocks[NWCHEMC_BLOCKS];
+static int apply_config_with_text(NWChemParams_ptr params_root,
+                                  const struct NWChemParams *params,
+                                  const void *params_capnp,
+                                  size_t params_capnp_size_bytes,
+                                  const char *input_blocks) {
   const char *scf_type = NULL;
   int theory_len = 0;
   int scf_len = 0;
   const char *theory = selected_theory(params, &theory_len, &scf_type, &scf_len);
-  /* Embed path: strip promoted DFT fields from text; apply via RTDB/direct API. */
-  if (nwchemc_params_render_embed_input_blocks(params_root, input_blocks,
-                                               sizeof(input_blocks)) != 0)
-    return -1;
 
   capn_text dft_xc = {0};
   int dft_direct = 0;
@@ -4945,6 +4952,25 @@ static int apply_config_to_embed(NWChemParams_ptr params_root,
   (void)dft_smear_sigma;
   (void)dft_smear_spinset;
   return 0;
+}
+
+static int apply_config_to_embed(NWChemParams_ptr params_root,
+                                 const struct NWChemParams *params,
+                                 const void *params_capnp,
+                                 size_t params_capnp_size_bytes) {
+  nwchemc_store_error("");
+  if (params && check_engine_path(params->enginePath) != 0)
+    return -1;
+  char *input_blocks = render_embed_input_text(params_root);
+  if (!input_blocks) {
+    nwchemc_store_error("the input text of the configuration cannot be "
+                        "written: a stanza is malformed or too long");
+    return -1;
+  }
+  int rc = apply_config_with_text(params_root, params, params_capnp,
+                                  params_capnp_size_bytes, input_blocks);
+  free(input_blocks);
+  return rc;
 }
 
 int nwchemc_set_params(const void *params_capnp,

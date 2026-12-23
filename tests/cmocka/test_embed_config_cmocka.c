@@ -3198,6 +3198,73 @@ static void test_engine_path_is_rejected_before_embed_config(void **state) {
   free(message);
 }
 
+/* 2000 point charges make about 130000 characters. */
+static void test_long_input_text_reaches_the_embed_layer(void **state) {
+  (void)state;
+  enum { N_CHARGES = 2000 };
+  double(*charges)[4] = malloc(N_CHARGES * sizeof(*charges));
+  assert_non_null(charges);
+  for (int i = 0; i < N_CHARGES; ++i) {
+    charges[i][0] = (i + 1) / 3.0;
+    charges[i][1] = -(i + 1) / 7.0;
+    charges[i][2] = (i + 1) / 11.0;
+    charges[i][3] = (i % 2 ? -1.0 : 1.0) / 3.0;
+  }
+  const struct test_params params = {.basis = "sto-3g",
+                                     .theory = "scf",
+                                     .scf_type = "rhf",
+                                     .task = "gradient",
+                                     .n_charges = N_CHARGES,
+                                     .charges = charges};
+  size_t message_size = 0;
+  unsigned char *message = make_params_message(&params, &message_size);
+  reset_embed_captures();
+  assert_int_equal(nwchemc_set_params(message, message_size), 0);
+  free(message);
+
+  const int capacity = 100 * N_CHARGES;
+  char *text = malloc((size_t)capacity);
+  assert_non_null(text);
+  assert_int_equal(nwchemc_embed_get_input_blocks(text, capacity), 0);
+  const char head[] = "bq units angstroms\n";
+  assert_int_equal(strncmp(text, head, strlen(head)), 0);
+  const char *cursor = text + strlen(head);
+  for (int i = 0; i < N_CHARGES; ++i) {
+    for (int k = 0; k < 4; ++k) {
+      char *end = NULL;
+      const double value = strtod(cursor, &end);
+      assert_true(end != cursor);
+      /* Half a unit in the fifteenth digit. */
+      assert_true(fabs(value - charges[i][k]) <= 5e-15 * fabs(charges[i][k]));
+      cursor = end;
+    }
+    assert_int_equal(*cursor, '\n');
+    ++cursor;
+  }
+  assert_string_equal(cursor, "end");
+  free(text);
+  free(charges);
+}
+
+static void test_a_stanza_that_is_too_long_states_a_reason(void **state) {
+  (void)state;
+  char title[5001];
+  memset(title, 'x', sizeof(title) - 1);
+  title[sizeof(title) - 1] = '\0';
+  const struct test_params params = {.basis = "sto-3g",
+                                     .theory = "scf",
+                                     .scf_type = "rhf",
+                                     .task = "gradient",
+                                     .dplot_title = title};
+  size_t message_size = 0;
+  unsigned char *message = make_params_message(&params, &message_size);
+  reset_embed_captures();
+  assert_int_equal(nwchemc_set_params(message, message_size), -1);
+  assert_non_null(strstr(nwchemc_last_error(), "input text"));
+  assert_int_equal(g_reset_rtdb_calls, 0);
+  free(message);
+}
+
 static void test_session_create_from_config_applies_nwchem(void **state) {
   (void)state;
   reset_embed_captures();
@@ -7686,6 +7753,8 @@ int main(int argc, char **argv) {
       cmocka_unit_test(test_common_overlay_planewave_kmesh_and_cutoff),
       cmocka_unit_test(test_common_overlay_rejects_unlowered_fields),
       cmocka_unit_test(test_failed_session_setup_states_its_reason),
+      cmocka_unit_test(test_long_input_text_reaches_the_embed_layer),
+      cmocka_unit_test(test_a_stanza_that_is_too_long_states_a_reason),
       cmocka_unit_test(test_configure_accepts_potential_config_nwchem),
       cmocka_unit_test(test_engine_path_is_rejected_before_embed_config),
       cmocka_unit_test(test_session_create_from_config_applies_nwchem),

@@ -1680,8 +1680,6 @@ static int render_bq_stanza(NWChemBqStanza_ptr ptr, char *dst,
   if (ptr.p.type == CAPN_NULL)
     return 0;
   struct NWChemBqStanza bq;
-  char block[8192];
-  block[0] = '\0';
   read_NWChemBqStanza(&bq, ptr);
   int has_directives = directives_have_keywords(bq.directives);
   if (has_directives < 0)
@@ -1691,34 +1689,36 @@ static int render_bq_stanza(NWChemBqStanza_ptr ptr, char *dst,
     return -1;
   if (ncharges == 0 && bq.loadFile.len == 0 && !has_directives)
     return 0;
-  if (append_format(block, sizeof(block), "bq") != 0)
+  /* A list of charges can be long, so this stanza has no buffer of its own. */
+  if (append_block(dst, dst_size, "bq") != 0)
     return -1;
   if (bq.units.len > 0) {
-    if (append_format(block, sizeof(block), " units ") != 0 ||
-        append_text(block, sizeof(block), bq.units) != 0)
+    if (append_format(dst, dst_size, " units ") != 0 ||
+        append_text(dst, dst_size, bq.units) != 0)
       return -1;
   }
-  if (append_format(block, sizeof(block), "\n") != 0)
+  if (append_format(dst, dst_size, "\n") != 0)
     return -1;
-  if (bq.forces && append_format(block, sizeof(block), "  force\n") != 0)
+  if (bq.forces && append_format(dst, dst_size, "  force\n") != 0)
     return -1;
+  char *line = dst + strlen(dst);
   for (int i = 0; i < ncharges; ++i) {
     struct NWChemBqCharge q;
     get_NWChemBqCharge(&q, bq.charges, i);
-    if (append_format(block, sizeof(block), "  %.15g %.15g %.15g %.15g\n", q.x,
-                      q.y, q.z, q.q) != 0)
+    if (append_format(line, dst_size - (size_t)(line - dst),
+                      "  %.15g %.15g %.15g %.15g\n", q.x, q.y, q.z, q.q) != 0)
       return -1;
+    line += strlen(line);
   }
   if (bq.loadFile.len > 0) {
-    if (append_format(block, sizeof(block), "  load ") != 0 ||
-        append_text(block, sizeof(block), bq.loadFile) != 0 ||
-        append_format(block, sizeof(block), "\n") != 0)
+    if (append_format(dst, dst_size, "  load ") != 0 ||
+        append_text(dst, dst_size, bq.loadFile) != 0 ||
+        append_format(dst, dst_size, "\n") != 0)
       return -1;
   }
-  if (render_directives(bq.directives, block, sizeof(block), "  ") != 0 ||
-      append_format(block, sizeof(block), "end") != 0)
+  if (render_directives(bq.directives, dst, dst_size, "  ") != 0)
     return -1;
-  return append_block(dst, dst_size, block);
+  return append_format(dst, dst_size, "end");
 }
 
 static int render_dplot_stanza(NWChemDplotStanza_ptr ptr, char *dst,
