@@ -9759,8 +9759,10 @@ static int nwchemc_potential_result_write_lists(
     capn_set64(projected_intensity_list, (int)i,
                capn_from_f64(projected_intensities[i]));
 
+  /* The new struct reads as the schema's defaults, which are not all zero. */
   struct PotentialResult view;
-  memset(&view, 0, sizeof(view));
+  read_PotentialResult(&view, result);
+  view.forcesValid = force_count > 0;
   view.energy = energy;
   view.zeroPointEnergy = zero_point_energy;
   view.thermalEnergy = thermal_energy;

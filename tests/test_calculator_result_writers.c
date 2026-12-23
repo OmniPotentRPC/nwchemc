@@ -838,6 +838,37 @@ static void test_reported_size_of_frequencies(void **state) {
   assert_int_equal(nwchemc_frequencies_result_flat_size(100000), 0);
 }
 
+/* The schema's defaults are forces that are valid, one force evaluation, and
+ * molecular-dynamics properties that were skipped. */
+static void test_result_states_which_forces_it_holds(void **state) {
+  (void)state;
+  const double values[9] = {0.1, -0.2, 0.3, 0.4, -0.5, 0.6, 0.7, -0.8, 0.9};
+  unsigned char forces[1024];
+  unsigned char energy[1024];
+  unsigned char stress[1024];
+  size_t sizes[3] = {0, 0, 0};
+  assert_int_equal(nwchemc_potential_result_write(
+                       -1.0, values, 9, forces, sizeof(forces), &sizes[0]),
+                   0);
+  assert_int_equal(nwchemc_potential_result_write(
+                       -1.0, NULL, 0, energy, sizeof(energy), &sizes[1]),
+                   0);
+  assert_int_equal(nwchemc_potential_result_write_stress(
+                       -1.0, values, stress, sizeof(stress), &sizes[2]),
+                   0);
+
+  const unsigned char *const messages[3] = {forces, energy, stress};
+  for (size_t r = 0; r < 3; ++r) {
+    struct capn arena;
+    struct PotentialResult view = decode_result(messages[r], sizes[r], &arena);
+    assert_int_equal(view.forcesValid, r == 0);
+    assert_int_equal(view.forceEvalCount, 1);
+    assert_int_equal(view.embedMdPropsSkipped, 1);
+    assert_int_equal(view.componentsValid, 0);
+    capn_free(&arena);
+  }
+}
+
 int main(int argc, char **argv) {
   if (argc != 3) {
     fprintf(stderr, "usage: %s PARAMS_BIN FORCE_INPUT_BIN\n", argv[0]);
@@ -849,6 +880,7 @@ int main(int argc, char **argv) {
       cmocka_unit_test(test_reported_size_is_the_message_size),
       cmocka_unit_test(test_reported_size_of_fixed_length_results),
       cmocka_unit_test(test_reported_size_of_frequencies),
+      cmocka_unit_test(test_result_states_which_forces_it_holds),
       cmocka_unit_test(test_public_calculator_matrix),
   };
   return cmocka_run_group_tests(tests, NULL, NULL);
