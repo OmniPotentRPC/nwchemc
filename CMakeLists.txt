@@ -1444,6 +1444,11 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       NWChemParams
     )
     nwchemc_configure_fixture(
+      nwchem_params_iteration_limit.capnp.txt.in
+      nwchem_params_iteration_limit
+      NWChemParams
+    )
+    nwchemc_configure_fixture(
       nwchem_params_hessian.capnp.txt.in
       nwchem_params_hessian
       NWChemParams
@@ -1549,6 +1554,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       nwchem_params_input_blocks_bin
       potential_config_structured_bin
       nwchem_params_structured_bin
+      nwchem_params_iteration_limit_bin
     )
     nwchemc_add_real_nwchem_test(
       nwchem-start-vectors
@@ -1556,6 +1562,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       "${nwchem_params_input_blocks_BIN}"
       "${potential_config_structured_BIN}"
       "${nwchem_params_structured_BIN}"
+      "${nwchem_params_iteration_limit_BIN}"
     )
 
     add_executable(nwchem-rgpot-smoke tests/test_nwchem_rgpot_smoke.c)

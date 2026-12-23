@@ -1174,6 +1174,25 @@ if get_option('with_tests')
       env: nwchem_test_mpi_env,
       is_parallel: false,
     )
+    nwchem_iteration_limit_params_text = configure_file(
+      input: 'tests/nwchem_params_iteration_limit.capnp.txt.in',
+      output: 'nwchem_params_iteration_limit.capnp.txt',
+      configuration: params_conf,
+    )
+    nwchem_iteration_limit_params_bin = custom_target(
+      'nwchem_iteration_limit_params_bin',
+      input: nwchem_iteration_limit_params_text,
+      output: 'nwchem_params_iteration_limit.bin',
+      command: [
+        python,
+        meson.current_source_dir() / 'tests/encode_capnp.py',
+        capnp,
+        meson.current_source_dir() / 'schema/Potentials.capnp',
+        'NWChemParams',
+        '@INPUT@',
+        '@OUTPUT@',
+      ],
+    )
     nwchem_start_vectors_test = executable(
       'test_nwchem_start_vectors',
       'tests/test_nwchem_start_vectors.c',
@@ -1188,8 +1207,8 @@ if get_option('with_tests')
       'nwchem-start-vectors',
       nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_start_vectors_test,
       args: nwchem_test_mpi_ranks > 1
-        ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_start_vectors_test, nwchem_input_blocks_params_bin, potential_config_structured_bin, nwchem_structured_params_bin]
-        : [nwchem_input_blocks_params_bin, potential_config_structured_bin, nwchem_structured_params_bin],
+        ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_start_vectors_test, nwchem_input_blocks_params_bin, potential_config_structured_bin, nwchem_structured_params_bin, nwchem_iteration_limit_params_bin]
+        : [nwchem_input_blocks_params_bin, potential_config_structured_bin, nwchem_structured_params_bin, nwchem_iteration_limit_params_bin],
       env: nwchem_test_mpi_env,
       is_parallel: false,
     )

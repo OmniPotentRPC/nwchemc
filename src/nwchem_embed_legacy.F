@@ -355,7 +355,8 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       save warm_n
       data warm_n / -1 /
       external task_gradient
-      logical task_gradient
+      logical task_gradient, nwchemc_runs_dft
+      external nwchemc_runs_dft
       external nw_inp_from_character
       logical nw_inp_from_character
 
@@ -429,7 +430,10 @@ C        Recovery rung: a warm start from another geometry's movecs can
 C        diverge where a cold atomic guess converges. Retry once from the
 C        atomic guess before reporting failure.
          status = rtdb_cput(rtdb, 'scf:input vectors', 1, 'atomic')
-         if (.not. task_gradient(rtdb)) then
+         if (nwchemc_runs_dft(theory_name)) status = status .and.
+     $        rtdb_cput(rtdb, 'dft:input vectors', 1, 'atomic')
+         if (status) status = task_gradient(rtdb)
+         if (.not. status) then
             errmsg = 'task_gradient failed (warm and atomic guess)'
             warm_n = -1
             return
@@ -2023,6 +2027,18 @@ C        atomic guess before reporting failure.
       return
       end
 
+C     Theories that run the DFT module, which has start vectors of its
+C     own.
+      logical function nwchemc_runs_dft(theory_name)
+      implicit none
+      character*64 theory_name
+
+      nwchemc_runs_dft = theory_name(1:3) .eq. 'dft' .or.
+     $     theory_name(1:5) .eq. 'tddft' .or.
+     $     theory_name(1:5) .eq. 'sodft'
+      return
+      end
+
 C     Orbital files of the SCF that a theory runs. Files that the input
 C     names stay. Otherwise the first run writes the orbital file of the
 C     permanent directory, and it starts from the file that it writes
@@ -2032,13 +2048,12 @@ C     every later run from the file that the run before it wrote.
       implicit none
       integer rtdb
       character*64 theory_name
-      logical ok
+      logical ok, nwchemc_runs_dft
+      external nwchemc_runs_dft
 
       call nwchemc_module_vectors(rtdb, 'scf', ok)
       if (.not. ok) return
-      if (theory_name(1:3) .eq. 'dft' .or.
-     $    theory_name(1:5) .eq. 'tddft' .or.
-     $    theory_name(1:5) .eq. 'sodft')
+      if (nwchemc_runs_dft(theory_name))
      $   call nwchemc_module_vectors(rtdb, 'dft', ok)
       return
       end

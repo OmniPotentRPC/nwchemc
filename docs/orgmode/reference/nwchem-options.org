@@ -338,7 +338,7 @@ file, or ~atomic~ for the superposed densities of the atoms. Without it, that
 run starts from the orbital file in ~permanentDir~ if there is one, and else
 from the atoms. Each later run of the configuration starts from the orbitals of
 the run before it. The same holds for ~vectors input~ in an input block and for
-the SCF stanza.
+the SCF stanza. A gradient that fails is repeated once from the atoms.
 
 Fermi smearing and related occupancy controls can also be expressed with
 ~NWChemSetDirective~, for example RTDB keys under ~dft:*~, or with explicit DFT
