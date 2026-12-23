@@ -6,7 +6,8 @@ Security fixes are released through normal semantic-version tags.
 
 | Version | Supported |
 | ------- | --------- |
-| 0.1.x   | yes       |
+| Newest `vX.Y.Z` tag on `main` | Yes |
+| Older versions | No; please upgrade to the newest tag |
 
 ## Reporting a Vulnerability
 
