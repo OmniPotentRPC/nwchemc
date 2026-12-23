@@ -24,7 +24,9 @@
           cutoffWavefunction = 3.0,
           ewaldNcut = 4,
           lcaoMode = lcao,
-          cutoffBootWavefunction = disabled
+          cutoffBootWavefunction = disabled,
+          toleranceEnergy = 1.0e-10,
+          toleranceDensity = 1.0e-10
         )
       ),
       (
