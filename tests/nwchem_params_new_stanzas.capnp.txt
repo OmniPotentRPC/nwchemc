@@ -239,7 +239,7 @@
       bq = (
         units = "angstroms",
         forces = true,
-        charges = [ ( x = 0.0, y = 0.0, z = 5.0, q = -1.0 ) ],
+        charges = [ ( x = 1.2345678901, y = 0.0, z = 5.0, q = -0.8340001 ) ],
         loadFile = "charges.xyz"
       )
     )
