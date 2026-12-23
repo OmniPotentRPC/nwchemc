@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "schema/Potentials.capnp.h"
+#include "Potentials.capnp.h"
 #include <capn.h>
 
 struct test_params {
