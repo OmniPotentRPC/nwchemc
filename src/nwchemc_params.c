@@ -10,8 +10,6 @@ static const double NWCHEMC_BOHR_TO_ANGSTROM = 0.529177210903;
 static const double NWCHEMC_HARTREE_TO_EV = 27.211386245988;
 static const double NWCHEMC_HARTREE_TO_J = 4.359744722206048e-18;
 static const double NWCHEMC_AVOGADRO = 6.02214076e23;
-/* Includes append-only OpenCPMD fields @19–@27 (components/charge/MD flags). */
-static const size_t NWCHEMC_POTENTIAL_RESULT_BASE_SIZE = 208u;
 
 static const capn_text empty_text = {0, "", 0};
 
@@ -9523,62 +9521,72 @@ int nwchemc_force_input_position_result_factors(ForceInput_ptr force_input,
   return 0;
 }
 
-size_t nwchemc_potential_result_flat_size(size_t force_count) {
-  if (force_count > (SIZE_MAX - NWCHEMC_POTENTIAL_RESULT_BASE_SIZE) / 8u)
+/* Segment sizes are int in the runtime, which adds its own header to them and
+ * rounds up to a page. */
+static const size_t NWCHEMC_MAX_RESULT_SIZE = (size_t)INT_MAX - 8192u;
+
+/* Bytes of a flat PotentialResult without lists: the segment table, the root
+ * pointer and the struct. The generated constructor states the size of the
+ * struct, so a schema with more fields changes it here too. */
+static size_t potential_result_base_size(void) {
+  struct capn arena;
+  capn_init_malloc(&arena);
+  PotentialResult_ptr result = new_PotentialResult(capn_root(&arena).seg);
+  size_t size = 0;
+  if (result.p.type == CAPN_STRUCT)
+    size = 16u + (size_t)result.p.datasz + 8u * (size_t)result.p.ptrs;
+  capn_free(&arena);
+  return size;
+}
+
+/* Bytes of a flat PotentialResult whose lists hold value_count Float64
+ * together, or 0 when no message can hold them. */
+static size_t potential_result_size(size_t value_count) {
+  size_t base = potential_result_base_size();
+  if (base == 0 || value_count > (NWCHEMC_MAX_RESULT_SIZE - base) / 8u)
     return 0;
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + force_count * 8u;
+  return base + value_count * 8u;
+}
+
+size_t nwchemc_potential_result_flat_size(size_t force_count) {
+  return potential_result_size(force_count);
 }
 
 size_t nwchemc_gradient_result_flat_size(size_t gradient_count) {
-  if (gradient_count > (SIZE_MAX - NWCHEMC_POTENTIAL_RESULT_BASE_SIZE) / 8u)
-    return 0;
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + gradient_count * 8u;
+  return potential_result_size(gradient_count);
 }
 
 size_t nwchemc_hessian_result_flat_size(size_t hessian_count) {
-  if (hessian_count > (SIZE_MAX - NWCHEMC_POTENTIAL_RESULT_BASE_SIZE) / 8u)
-    return 0;
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + hessian_count * 8u;
+  return potential_result_size(hessian_count);
 }
 
 size_t nwchemc_dipole_result_flat_size(void) {
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + 3u * 8u;
+  return potential_result_size(3u);
 }
 
 size_t nwchemc_quadrupole_result_flat_size(void) {
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + 6u * 8u;
+  return potential_result_size(6u);
 }
 
 size_t nwchemc_stress_result_flat_size(void) {
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + 9u * 8u;
+  return potential_result_size(9u);
 }
 
 size_t nwchemc_polarizability_result_flat_size(void) {
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + 12u * 8u;
+  return potential_result_size(12u);
 }
 
 size_t nwchemc_optimize_result_flat_size(size_t position_count) {
-  if (position_count >
-      (SIZE_MAX - NWCHEMC_POTENTIAL_RESULT_BASE_SIZE) / 8u)
-    return 0;
-  return NWCHEMC_POTENTIAL_RESULT_BASE_SIZE + position_count * 8u;
+  return potential_result_size(position_count);
 }
 
 size_t nwchemc_frequencies_result_flat_size(size_t frequency_count) {
-  size_t required = NWCHEMC_POTENTIAL_RESULT_BASE_SIZE;
-  if (frequency_count > (size_t)INT_MAX)
+  /* Four lists of frequency_count values and the square normal-mode matrix. */
+  if (frequency_count > 0 &&
+      frequency_count > (size_t)INT_MAX / frequency_count)
     return 0;
-  if (frequency_count > (SIZE_MAX - required) / 32u)
-    return 0;
-  required += frequency_count * 32u;
-  if (frequency_count > 0 && frequency_count > SIZE_MAX / frequency_count)
-    return 0;
-  size_t normal_mode_count = frequency_count * frequency_count;
-  if (normal_mode_count > (size_t)INT_MAX)
-    return 0;
-  if (normal_mode_count > (SIZE_MAX - required) / 8u)
-    return 0;
-  return required + normal_mode_count * 8u;
+  return potential_result_size(4u * frequency_count +
+                               frequency_count * frequency_count);
 }
 
 static int nwchemc_potential_result_write_lists(
@@ -9624,52 +9632,34 @@ static int nwchemc_potential_result_write_lists(
       (projected_intensity_count > 0 && !projected_intensities))
     return -1;
 
-  size_t required = NWCHEMC_POTENTIAL_RESULT_BASE_SIZE;
-  if (force_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += force_count * 8u;
-  if (gradient_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += gradient_count * 8u;
-  if (hessian_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += hessian_count * 8u;
-  if (dipole_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += dipole_count * 8u;
-  if (quadrupole_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += quadrupole_count * 8u;
-  if (stress_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += stress_count * 8u;
-  if (polarizability_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += polarizability_count * 8u;
-  if (position_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += position_count * 8u;
-  if (frequency_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += frequency_count * 8u;
-  if (intensity_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += intensity_count * 8u;
-  if (normal_mode_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += normal_mode_count * 8u;
-  if (projected_frequency_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += projected_frequency_count * 8u;
-  if (projected_intensity_count > (SIZE_MAX - required) / 8u)
-    return -1;
-  required += projected_intensity_count * 8u;
+  const size_t list_counts[] = {
+      force_count,         gradient_count,
+      hessian_count,       dipole_count,
+      quadrupole_count,    stress_count,
+      polarizability_count, position_count,
+      frequency_count,     intensity_count,
+      normal_mode_count,   projected_frequency_count,
+      projected_intensity_count};
+  size_t value_count = 0;
+  for (size_t i = 0; i < sizeof(list_counts) / sizeof(list_counts[0]); ++i) {
+    if (list_counts[i] > SIZE_MAX - value_count)
+      return -1;
+    value_count += list_counts[i];
+  }
+  size_t required = potential_result_size(value_count);
   *potential_result_size_bytes = required;
   if (required == 0 || potential_result_capacity_bytes < required)
     return -1;
 
+  /* One segment takes the whole message. A list in a second segment would add
+   * a segment table entry and a tag, and the message would not have the size
+   * that was reported to the caller. */
   struct capn arena;
   capn_init_malloc(&arena);
+  struct capn_segment *segment =
+      arena.create(arena.user, 0, (int)(required - 8u));
+  if (segment)
+    capn_append_segment(&arena, segment);
   capn_ptr root = capn_root(&arena);
   if (root.type == CAPN_NULL) {
     capn_free(&arena);

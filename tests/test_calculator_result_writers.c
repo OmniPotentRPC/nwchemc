@@ -1,7 +1,9 @@
 /* Public calculator *_result matrix: session APIs under weak/mock embed. */
 #include "nwchemc.h"
+#include "nwchemc_params.h"
 
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -688,6 +690,154 @@ static void test_public_calculator_matrix(void **state) {
   free(params);
 }
 
+/* The values of one list in a decoded result. */
+static void assert_values(const struct PotentialResult *view, size_t offset,
+                          const double *values, size_t count) {
+  capn_list64 list;
+  memcpy(&list, (const char *)view + offset, sizeof(list));
+  if (count == 0) {
+    assert_true(list64_len(list) <= 0);
+    return;
+  }
+  assert_int_equal(list64_len(list), (int)count);
+  for (size_t i = 0; i < count; ++i)
+    assert_true(list64_at(list, (int)i) == values[i]);
+}
+
+/* A caller allocates what the library reports, so the report is the size of
+ * the message to the byte. The first segment of the C runtime takes a page,
+ * which holds 470 Float64 next to the PotentialResult struct; the counts lie on
+ * both sides of it, and 576 is the Hessian of eight atoms. */
+static void test_reported_size_is_the_message_size(void **state) {
+  (void)state;
+  static const struct {
+    size_t (*flat_size)(size_t);
+    int (*write)(double, const double *, size_t, void *, size_t, size_t *);
+    size_t offset;
+  } results[] = {
+      {nwchemc_potential_result_flat_size, nwchemc_potential_result_write,
+       offsetof(struct PotentialResult, forces)},
+      {nwchemc_gradient_result_flat_size,
+       nwchemc_potential_result_write_gradient,
+       offsetof(struct PotentialResult, gradient)},
+      {nwchemc_hessian_result_flat_size, nwchemc_potential_result_write_hessian,
+       offsetof(struct PotentialResult, hessian)},
+      {nwchemc_optimize_result_flat_size,
+       nwchemc_potential_result_write_optimized,
+       offsetof(struct PotentialResult, optimizedPos)},
+  };
+  static const size_t counts[] = {0, 3, 9, 470, 471, 576, 3600};
+  static double values[3600];
+  for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i)
+    values[i] = 0.25 * (double)i - 1.0;
+
+  for (size_t r = 0; r < sizeof(results) / sizeof(results[0]); ++r) {
+    for (size_t c = 0; c < sizeof(counts) / sizeof(counts[0]); ++c) {
+      size_t size = results[r].flat_size(counts[c]);
+      unsigned char *message = test_malloc(size);
+      size_t written = 0;
+      assert_int_equal(results[r].write(-1.5, values, counts[c], message, size,
+                                        &written),
+                       0);
+      assert_int_equal(written, size);
+
+      struct capn arena;
+      struct PotentialResult view = decode_result(message, written, &arena);
+      assert_true(view.energy == -1.5);
+      assert_values(&view, results[r].offset, values, counts[c]);
+      capn_free(&arena);
+
+      written = 0;
+      assert_int_equal(results[r].write(-1.5, values, counts[c], message,
+                                        size - 1, &written),
+                       -1);
+      assert_int_equal(written, size);
+      test_free(message);
+    }
+  }
+}
+
+static void test_reported_size_of_fixed_length_results(void **state) {
+  (void)state;
+  static const struct {
+    size_t (*flat_size)(void);
+    int (*write)(double, const double *, void *, size_t, size_t *);
+    size_t offset;
+    size_t count;
+  } results[] = {
+      {nwchemc_dipole_result_flat_size, nwchemc_potential_result_write_dipole,
+       offsetof(struct PotentialResult, dipole), 3},
+      {nwchemc_quadrupole_result_flat_size,
+       nwchemc_potential_result_write_quadrupole,
+       offsetof(struct PotentialResult, quadrupole), 6},
+      {nwchemc_stress_result_flat_size, nwchemc_potential_result_write_stress,
+       offsetof(struct PotentialResult, stress), 9},
+      {nwchemc_polarizability_result_flat_size,
+       nwchemc_potential_result_write_polarizability,
+       offsetof(struct PotentialResult, polarizability), 12},
+  };
+  double values[12];
+  for (size_t i = 0; i < 12; ++i)
+    values[i] = 0.5 - 0.125 * (double)i;
+
+  for (size_t r = 0; r < sizeof(results) / sizeof(results[0]); ++r) {
+    size_t size = results[r].flat_size();
+    unsigned char *message = test_malloc(size);
+    size_t written = 0;
+    assert_int_equal(results[r].write(2.0, values, message, size, &written), 0);
+    assert_int_equal(written, size);
+
+    struct capn arena;
+    struct PotentialResult view = decode_result(message, written, &arena);
+    assert_true(view.energy == 2.0);
+    assert_values(&view, results[r].offset, values, results[r].count);
+    capn_free(&arena);
+    test_free(message);
+  }
+}
+
+/* Eight atoms have 24 modes: four lists of 24 values and 576 mode components. */
+static void test_reported_size_of_frequencies(void **state) {
+  (void)state;
+  enum { MODES = 24 };
+  static double values[4][MODES];
+  static double modes[MODES * MODES];
+  for (size_t i = 0; i < 4u * MODES; ++i)
+    values[i / MODES][i % MODES] = 10.0 * (double)i;
+  for (size_t i = 0; i < MODES * MODES; ++i)
+    modes[i] = 0.001 * (double)i;
+  const double thermochemistry[5] = {0.1, 0.2, 0.3, 0.4, 0.5};
+
+  size_t size = nwchemc_frequencies_result_flat_size(MODES);
+  unsigned char *message = test_malloc(size);
+  size_t written = 0;
+  assert_int_equal(nwchemc_potential_result_write_frequencies(
+                       -3.0, values[0], values[1], modes, thermochemistry,
+                       values[2], values[3], MODES, message, size, &written),
+                   0);
+  assert_int_equal(written, size);
+
+  struct capn arena;
+  struct PotentialResult view = decode_result(message, written, &arena);
+  assert_true(view.energy == -3.0);
+  assert_true(view.zeroPointEnergy == 0.1 && view.heatCapacityCv == 0.5);
+  assert_values(&view, offsetof(struct PotentialResult, frequencies), values[0],
+                MODES);
+  assert_values(&view, offsetof(struct PotentialResult, intensities), values[1],
+                MODES);
+  assert_values(&view, offsetof(struct PotentialResult, projectedFrequencies),
+                values[2], MODES);
+  assert_values(&view, offsetof(struct PotentialResult, projectedIntensities),
+                values[3], MODES);
+  assert_values(&view, offsetof(struct PotentialResult, normalModes), modes,
+                MODES * MODES);
+  capn_free(&arena);
+  test_free(message);
+
+  /* No message holds the mode matrix of this many modes. */
+  assert_int_equal(nwchemc_frequencies_result_flat_size(100000), 0);
+}
+
 int main(int argc, char **argv) {
   if (argc != 3) {
     fprintf(stderr, "usage: %s PARAMS_BIN FORCE_INPUT_BIN\n", argv[0]);
@@ -696,6 +846,9 @@ int main(int argc, char **argv) {
   g_params_path = argv[1];
   g_force_step_path = argv[2];
   const struct CMUnitTest tests[] = {
+      cmocka_unit_test(test_reported_size_is_the_message_size),
+      cmocka_unit_test(test_reported_size_of_fixed_length_results),
+      cmocka_unit_test(test_reported_size_of_frequencies),
       cmocka_unit_test(test_public_calculator_matrix),
   };
   return cmocka_run_group_tests(tests, NULL, NULL);
