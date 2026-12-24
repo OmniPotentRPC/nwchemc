@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -621,6 +622,7 @@ def parse_args(argv):
     parser.add_argument("--build-root", required=True, type=Path)
     parser.add_argument("--install-prefix", required=True, type=Path)
     parser.add_argument("--cmake", default="cmake")
+    parser.add_argument("--cc", default="")
     parser.add_argument("--nwchem-root", required=True, type=Path)
     parser.add_argument("--nwchem-target", default="LINUX64")
     parser.add_argument("--mpi-ranks", type=int, default=1)
@@ -657,16 +659,21 @@ def main(argv):
     run([args.cmake, "--build", package_build, "--parallel", str(args.parallel)])
     run([args.cmake, "--install", package_build, "--prefix", install_prefix])
 
-    run(
-        [
-            args.cmake,
-            "-S",
-            consumer_source,
-            "-B",
-            consumer_build,
-            f"-DCMAKE_PREFIX_PATH={install_prefix}",
-        ]
-    )
+    consumer_configure = [
+        args.cmake,
+        "-S",
+        consumer_source,
+        "-B",
+        consumer_build,
+        f"-DCMAKE_PREFIX_PATH={install_prefix}",
+    ]
+    if args.cc:
+        # The static engine needs the Fortran runtime. The compiler that
+        # configured the suite finds that library. A different default does not.
+        if consumer_build.exists():
+            shutil.rmtree(consumer_build)
+        consumer_configure.append(f"-DCMAKE_C_COMPILER={args.cc}")
+    run(consumer_configure)
     run([args.cmake, "--build", consumer_build, "--parallel", str(args.parallel)])
 
     consumer = consumer_build / "consumer"

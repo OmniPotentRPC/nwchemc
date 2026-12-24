@@ -618,6 +618,9 @@ def pkg_config_env(install_prefix):
         install_prefix / "lib" / "pkgconfig",
         install_prefix / "share" / "pkgconfig",
     ]
+    lib = install_prefix / "lib"
+    if lib.is_dir():
+        pkg_dirs.extend(sorted(lib.glob("*/pkgconfig")))
     existing = env.get("PKG_CONFIG_PATH", "")
     paths = [str(path) for path in pkg_dirs]
     if existing:

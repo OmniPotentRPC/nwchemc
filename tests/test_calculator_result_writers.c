@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include <setjmp.h>
+#include <stdarg.h>
 #include <cmocka.h>
 
 #include "schema/Potentials.capnp.h"
@@ -16,6 +17,8 @@
 
 static const char *g_params_path = NULL;
 static const char *g_force_step_path = NULL;
+
+void nwchemc_fake_set_error(const char *message);
 
 static unsigned char *read_file(const char *path, size_t *size) {
   FILE *fp = fopen(path, "rb");
@@ -510,6 +513,24 @@ static void test_result_states_which_forces_it_holds(void **state) {
   }
 }
 
+/* The stand-in reports a failure. The C result must carry that text and
+ * ok of zero, which is the path a real errquit uses after it returns. */
+static void test_embed_error_is_the_result_message(void **state) {
+  (void)state;
+  size_t n = 0;
+  unsigned char *params = read_file(g_params_path, &n);
+  assert_non_null(params);
+  const double pos[3] = {0.0, 0.0, 0.0};
+  const int z[1] = {1};
+  double grad[3];
+  nwchemc_fake_set_error("scf_gradient: scf energy failed");
+  NWChemCResult result = nwchemc_energy_gradient(1, pos, z, params, n, grad);
+  nwchemc_fake_set_error(NULL);
+  free(params);
+  assert_int_equal(result.ok, 0);
+  assert_non_null(strstr(result.message, "scf_gradient: scf energy failed"));
+}
+
 int main(int argc, char **argv) {
   if (argc != 3) {
     fprintf(stderr, "usage: %s PARAMS_BIN FORCE_INPUT_BIN\n", argv[0]);
@@ -523,6 +544,7 @@ int main(int argc, char **argv) {
       cmocka_unit_test(test_reported_size_of_frequencies),
       cmocka_unit_test(test_result_states_which_forces_it_holds),
       cmocka_unit_test(test_public_calculator_matrix),
+      cmocka_unit_test(test_embed_error_is_the_result_message),
   };
   return cmocka_run_group_tests(tests, NULL, NULL);
 }
