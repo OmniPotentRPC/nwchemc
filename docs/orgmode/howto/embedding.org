@@ -38,6 +38,21 @@ NWChemCResult stress = nwchemc_stress(
 It can come from pycapnp, a memory mapped file, rgpot, or another Cap'n Proto
 binding that writes the standard flat stream format.
 
+* When a calculation fails
+NWChem treats some errors as fatal and calls ~errquit~. Inside a library
+entry that call returns to the entry, the result has ~ok = 0~, and the
+message is the text NWChem printed. The next geometry can then be evaluated.
+Leaving the Fortran frames is done with ~longjmp~, which the Fortran
+standard leaves undefined: the library records the memory-stack mark and the
+global arrays after startup and puts both back, then closes and deletes the
+files of the failed calculation and reopens the database. It refuses further
+evaluations, and does not enter NWChem again, when that state cannot be put
+back. That is more than one MPI rank, an error inside an OpenMP region, or
+an error while NWChem is starting. ~ga_error~ reached from Global Arrays,
+and a signal such as ~SIGSEGV~, still end the process. A caller that has to
+survive those runs the engine in a process of its own. There is no switch
+that restores the old abort.
+
 * Build and Verification
 A real embed build needs an NWChem source/build tree, not only the ~nwchem~
 runtime executable. ~-Dnwchem_root~ must point at the tree that provides the
