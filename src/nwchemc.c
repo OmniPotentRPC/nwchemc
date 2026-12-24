@@ -8,6 +8,7 @@
 #include "nwchemc_params.h"
 
 #include <limits.h>
+#include <setjmp.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1718,6 +1719,16 @@ static void forget_applied_config(void) {
   g_active_session = NULL;
 }
 
+/* The Fortran side calls one symbol. This library installs the function
+ * that drops the cached configuration; a program that links only the
+ * Fortran archive keeps the empty default. */
+void nwchemc_set_forget_hook(void (*fn)(void)) __attribute__((weak));
+static void install_forget_hook(void) __attribute__((constructor));
+static void install_forget_hook(void) {
+  if (nwchemc_set_forget_hook)
+    nwchemc_set_forget_hook(forget_applied_config);
+}
+
 static int params_blob_matches_applied(const void *params_capnp,
                                        size_t params_capnp_size_bytes) {
   if (!params_capnp || params_capnp_size_bytes == 0 || !g_applied_params_blob ||
@@ -1748,9 +1759,40 @@ static void remember_applied_params_blob(const void *params_capnp,
   g_cached_mult = mult > 0 ? mult : 1;
 }
 
+#ifdef NWCHEMC_ERRQUIT_GUARD
+extern int nwchemc_runtime_dead(void);
+extern int nwchemc_guard_depth(void);
+extern void nwchemc_guard_set_depth(int depth);
+extern int nwchemc_guard_limit(void);
+extern void nwchemc_guard_set_kind_(int *kind);
+extern void nwchemc_guard_message(char *buf, int len);
+extern void nwchemc_guard_recover_(void);
+extern jmp_buf nwchemc_guard_env[];
+
+/* Copy the text errquit stored into the configuration diagnostic. */
+void nwchemc_publish_guard_message(void) {
+  char buf[512];
+  nwchemc_guard_message(buf, (int)sizeof(buf));
+  nwchemc_store_error(buf);
+}
+
+static int guard_arm(int kind) {
+  if (nwchemc_runtime_dead())
+    return -1;
+  nwchemc_guard_set_kind_(&kind);
+  return 0;
+}
+#endif
+
 static void ensure_init(void) {
   if (!g_initialized) {
     nwchemc_embed_init();
+#ifdef NWCHEMC_ERRQUIT_GUARD
+    /* A failure while starting leaves Global Arrays half up. Do not treat
+     * that as a runtime the next call can use. */
+    if (nwchemc_runtime_dead())
+      return;
+#endif
     g_initialized = 1;
     if (!g_atexit_registered) {
       atexit(finalize_at_exit);
@@ -1832,7 +1874,7 @@ static char *render_embed_input_text(NWChemParams_ptr params_root) {
   return NULL;
 }
 
-static int apply_config_with_text(NWChemParams_ptr params_root,
+static int apply_config_body(NWChemParams_ptr params_root,
                                   const struct NWChemParams *params,
                                   const void *params_capnp,
                                   size_t params_capnp_size_bytes,
@@ -4468,6 +4510,10 @@ static int apply_config_with_text(NWChemParams_ptr params_root,
 
   apply_env_hints(params);
   ensure_init();
+#ifdef NWCHEMC_ERRQUIT_GUARD
+  if (nwchemc_runtime_dead())
+    return -1;
+#endif
   forget_applied_config();
   if (nwchemc_embed_reset_rtdb() != 0)
     return -1;
@@ -4952,6 +4998,38 @@ static int apply_config_with_text(NWChemParams_ptr params_root,
   (void)dft_smear_sigma;
   (void)dft_smear_spinset;
   return 0;
+}
+
+/* setjmp stays in this frame. The body returns here, and so does errquit. */
+static int apply_config_with_text(NWChemParams_ptr params_root,
+                                  const struct NWChemParams *params,
+                                  const void *params_capnp,
+                                  size_t params_capnp_size_bytes,
+                                  const char *input_blocks) {
+#ifdef NWCHEMC_ERRQUIT_GUARD
+  volatile int slot = nwchemc_guard_depth();
+  if (slot < 0 || slot >= nwchemc_guard_limit())
+    return -1;
+  if (setjmp(nwchemc_guard_env[slot]) != 0) {
+    nwchemc_publish_guard_message();
+    nwchemc_guard_recover_();
+    nwchemc_guard_set_depth(slot);
+    return -1;
+  }
+  nwchemc_guard_set_depth(slot + 1);
+  if (guard_arm(2) != 0) {
+    nwchemc_guard_set_depth(slot);
+    nwchemc_publish_guard_message();
+    return -1;
+  }
+  int rc = apply_config_body(params_root, params, params_capnp,
+                             params_capnp_size_bytes, input_blocks);
+  nwchemc_guard_set_depth(slot);
+  return rc;
+#else
+  return apply_config_body(params_root, params, params_capnp,
+                           params_capnp_size_bytes, input_blocks);
+#endif
 }
 
 static int apply_config_to_embed(NWChemParams_ptr params_root,
