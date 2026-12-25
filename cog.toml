@@ -9,14 +9,7 @@ skip_untracked = false
 branch_whitelist = ["main", "master", "release/**"]
 
 pre_bump_hooks = [
-    "python3 scripts/release_assert.py --sync {{version}}",
-    "uvx towncrier build --yes --version {{version}}",
-    "python3 scripts/release_assert.py --require-changelog {{version}}",
-]
-
-post_bump_hooks = [
-    "git --no-pager show --stat HEAD",
-    "echo \"Prepared v{{version}}. Push the version commit and tag 'v{{version}}' to run release workflows.\"",
+  "uv run -q https://raw.githubusercontent.com/stackhands/.github/3a6e71bfc27ba019d768fbd91511a2feb149cd07/tools/release/prepare.py {{version}}",
 ]
 
 [commit_types]
