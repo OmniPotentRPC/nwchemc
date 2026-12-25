@@ -1320,6 +1320,7 @@ static const NWChemCFeatureEntry k_features[] = {
     {"abi.nwchemc_energy", "include/nwchemc.h::nwchemc_energy", "stub=fails ok==0; embed=runs energy-only (no grad output)", NWCHEMC_FEATURE_ABI, -1, 1, 1},
     {"abi.nwchemc_energy_forces", "include/nwchemc.h::nwchemc_energy_forces", "stub=fails ok==0; embed=runs energy/forces (negated gradient)", NWCHEMC_FEATURE_ABI, -1, 1, 1},
     {"abi.nwchemc_hessian", "include/nwchemc.h::nwchemc_hessian", "stub=fails ok==0; embed=runs Cartesian Hessian", NWCHEMC_FEATURE_ABI, -1, 1, 1},
+    {"abi.nwchemc_analytic_hessian", "include/nwchemc.h::nwchemc_analytic_hessian", "stub=fails ok==0; embed=runs analytic Hessian or says why there is none", NWCHEMC_FEATURE_ABI, -1, 1, 1},
     {"abi.nwchemc_dipole", "include/nwchemc.h::nwchemc_dipole", "stub=fails ok==0; embed=runs total dipole", NWCHEMC_FEATURE_ABI, -1, 1, 1},
     {"abi.nwchemc_polarizability", "include/nwchemc.h::nwchemc_polarizability", "stub=fails ok==0; embed=runs electric polarizability response", NWCHEMC_FEATURE_ABI, -1, 1, 1},
     {"abi.nwchemc_quadrupole", "include/nwchemc.h::nwchemc_quadrupole", "stub=fails ok==0; embed=runs total traceless quadrupole", NWCHEMC_FEATURE_ABI, -1, 1, 1},
@@ -1437,7 +1438,7 @@ static const NWChemCFeatureEntry k_features[] = {
     {"abi.nwchemc_finalize", "include/nwchemc.h::nwchemc_finalize", "stub=no-op; embed=finalize owned runtime", NWCHEMC_FEATURE_ABI, -1, 1, 1},
 };
 
-static const size_t k_feature_count = 1432;
+static const size_t k_feature_count = 1433;
 
 size_t nwchemc_feature_count(void) { return k_feature_count; }
 

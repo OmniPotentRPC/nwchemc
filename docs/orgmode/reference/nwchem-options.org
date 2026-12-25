@@ -619,6 +619,7 @@ spin-scaling rules.
 | ~nwchemc_energy~ | ~abi.nwchemc_energy~ | fails ok==0 | runs energy-only (no grad output) |
 | ~nwchemc_energy_forces~ | ~abi.nwchemc_energy_forces~ | fails ok==0 | runs energy/forces (negated gradient) |
 | ~nwchemc_hessian~ | ~abi.nwchemc_hessian~ | fails ok==0 | runs Cartesian Hessian |
+| ~nwchemc_analytic_hessian~ | ~abi.nwchemc_analytic_hessian~ | fails ok==0 | runs analytic Hessian or says why there is none |
 | ~nwchemc_dipole~ | ~abi.nwchemc_dipole~ | fails ok==0 | runs total dipole |
 | ~nwchemc_polarizability~ | ~abi.nwchemc_polarizability~ | fails ok==0 | runs electric polarizability response |
 | ~nwchemc_quadrupole~ | ~abi.nwchemc_quadrupole~ | fails ok==0 | runs total traceless quadrupole |

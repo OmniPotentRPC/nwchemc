@@ -379,6 +379,7 @@ static int exercise_coordinate_session_abi(void) {
       nwchemc_energy_gradient,
       nwchemc_energy_forces,
       nwchemc_hessian,
+      nwchemc_analytic_hessian,
       nwchemc_dipole,
       nwchemc_polarizability,
       nwchemc_quadrupole,
@@ -617,6 +618,8 @@ def pkg_config_env(install_prefix):
         install_prefix / "lib64" / "pkgconfig",
         install_prefix / "lib" / "pkgconfig",
         install_prefix / "share" / "pkgconfig",
+        # Debian's meson default, such as lib/x86_64-linux-gnu.
+        *install_prefix.glob("lib/*/pkgconfig"),
     ]
     existing = env.get("PKG_CONFIG_PATH", "")
     paths = [str(path) for path in pkg_dirs]
