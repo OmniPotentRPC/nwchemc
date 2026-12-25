@@ -1,1 +1,0 @@
-`multiplicity` now acts with `theory = "pspw"`, `"band"` and `"paw"`, which returned the energy of the singlet for every value. A change of the charge or the multiplicity starts them from new orbitals. They also run after a Gaussian calculation in the same directory, where they failed with "out of stack memory".
