@@ -332,6 +332,20 @@ static NWChemCResult eval_gradient(const char *path, double *grad) {
   return result;
 }
 
+/* OH with an even number of open shells, which no occupation has: NWChem
+ * stops in the energy run that comes before the second derivatives. */
+static NWChemCResult eval_impossible_analytic_hessian(const char *path) {
+  const int numbers[2] = {8, 1};
+  double hessian[36];
+  size_t n = 0;
+  unsigned char *params = read_file(path, &n);
+  assert_non_null(params);
+  NWChemCResult result =
+      nwchemc_analytic_hessian(2, k_positions, numbers, params, n, hessian);
+  free(params);
+  return result;
+}
+
 static NWChemCResult eval_energy(const char *path) {
   size_t n = 0;
   unsigned char *params = read_file(path, &n);
@@ -434,6 +448,16 @@ static void test_failed_scf_then_a_good_geometry(void **state) {
   NWChemCResult dft_good = eval_gradient(g_dft_good, grad);
   if (!dft_good.ok)
     fail_msg("good DFT gradient failed: %s", dft_good.message);
+  assert_matches_fresh(dft_fresh_e, dft_fresh_g, dft_good.energy_h, grad);
+
+  NWChemCResult hessian_fail = eval_impossible_analytic_hessian(g_dft_good);
+  require_message(&hessian_fail,
+                  "no. of electrons and multiplicity not compatible");
+  memset(grad, 0, sizeof(grad));
+  dft_good = eval_gradient(g_dft_good, grad);
+  if (!dft_good.ok)
+    fail_msg("DFT gradient after a failed Hessian failed: %s",
+             dft_good.message);
   assert_matches_fresh(dft_fresh_e, dft_fresh_g, dft_good.energy_h, grad);
 
   int n_ga0 = -1;
