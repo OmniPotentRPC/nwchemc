@@ -14304,7 +14304,7 @@
       "stub_applicable": true,
       "embed_applicable": false,
       "driver_class": "schema_field",
-      "support_tier": "schema"
+      "support_tier": "text"
     },
     {
       "feature_id": "field.MullerBrownParams.a",
@@ -16931,6 +16931,14 @@
       "stub": "fails ok==0",
       "embed": "runs Cartesian Hessian",
       "feature_id": "abi.nwchemc_hessian",
+      "support_tier": "tested",
+      "embed_applicable": true
+    },
+    {
+      "name": "nwchemc_analytic_hessian",
+      "stub": "fails ok==0",
+      "embed": "runs analytic Hessian or says why there is none",
+      "feature_id": "abi.nwchemc_analytic_hessian",
       "support_tier": "tested",
       "embed_applicable": true
     },

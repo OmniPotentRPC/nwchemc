@@ -43,7 +43,13 @@ static const double kHessianError = 1.1e-5;
 
 // What the input of a Hartree-Fock calculation has in addition.
 struct setting {
+  // "scf" when NULL.
+  const char *theory;
+  // "rhf" when NULL.
+  const char *scf_type;
   const char *text;
+  // 1 when 0.
+  int multiplicity;
   int n_charges;
   double (*charges)[4];
 };
@@ -71,9 +77,10 @@ static unsigned char *water_message(const struct setting *setting,
   assert_true(length > 0 && (size_t)length < sizeof(text));
   const struct test_params params = {
       .basis = "6-31g",
-      .theory = "scf",
-      .scf_type = "rhf",
+      .theory = setting->theory ? setting->theory : "scf",
+      .scf_type = setting->scf_type ? setting->scf_type : "rhf",
       .task = "gradient",
+      .multiplicity = setting->multiplicity,
       .scratch_dir = NWCHEMC_TEST_SCRATCH_DIR,
       .permanent_dir = NWCHEMC_TEST_PERMANENT_DIR,
       .input_text = text,
@@ -113,6 +120,15 @@ static double hessian_at(const struct setting *setting, const double *x,
   unsigned char *message = water_message(setting, &size);
   return energy_of(nwchemc_hessian(N_ATOMS, x, kWater, message, size, hessian),
                    message, "nwchemc_hessian");
+}
+
+static double analytic_hessian_at(const struct setting *setting,
+                                  const double *x, double *hessian) {
+  size_t size = 0;
+  unsigned char *message = water_message(setting, &size);
+  return energy_of(
+      nwchemc_analytic_hessian(N_ATOMS, x, kWater, message, size, hessian),
+      message, "nwchemc_analytic_hessian");
 }
 
 static const double kStepBohr = 0.01;
@@ -206,6 +222,96 @@ static void check_hessian(const struct setting *setting,
     }
   }
   report("Hessian", worst);
+}
+
+static void test_analytic_hessian_is_that_of_the_gradients(void **state) {
+  (void)state;
+  double analytic[N_COORDS * N_COORDS] = {0.0};
+  double hessian[N_COORDS * N_COORDS] = {0.0};
+  const double energy = analytic_hessian_at(&kFreeWater, kWaterAng, analytic);
+  assert_true(fabs(energy - energy_at(&kFreeWater, kWaterAng)) < kEnergyError);
+  check_hessian(&kFreeWater, &kFreeWater);
+  hessian_at(&kFreeWater, kWaterAng, hessian);
+  for (int i = 0; i < N_COORDS * N_COORDS; ++i)
+    assert_true(fabs(analytic[i] - hessian[i]) < kHessianError);
+}
+
+// NWChem ends the process for most of these functionals, so this
+// test also shows that no calculation starts.
+static void test_methods_without_an_analytic_hessian(void **state) {
+  (void)state;
+  double charge[1][4] = {{0.4, -0.3, 2.6, 0.5}};
+  const struct {
+    struct setting setting;
+    const char *reason;
+  } refused[] = {
+      {{.theory = "mp2"}, "theory mp2"},
+      {{.theory = "ccsd"}, "theory ccsd"},
+      {{.text = "set task:numerical logical .true."}, "numerical Hessian"},
+      {{.scf_type = "rohf"}, "ROHF"},
+      {{.n_charges = 1, .charges = charge}, "point charges"},
+      {{.text = "constraints\n  spring bond 1 2 0.05 1.5\nend"},
+       "constraint springs"},
+      {{.text = "cosmo\n  dielec 78.4\nend"}, "COSMO"},
+      {{.theory = "dft", .text = "dft\n  xc ft97\nend"},
+       "FT97"},
+      {{.theory = "dft", .text = "dft\n  xc bop\nend"}, "OP "},
+      {{.theory = "dft", .text = "dft\n  xc pbeop\nend"}, "OP "},
+      {{.theory = "dft", .text = "dft\n  xc optx lyp\nend"}, "OPTX"},
+      {{.theory = "dft", .text = "dft\n  xc optc\nend"}, "OPTC"},
+      {{.theory = "dft", .text = "dft\n  xc sogga\nend"}, "SOGGA"},
+      {{.theory = "dft", .text = "dft\n  xc xpbe96 cvpbe09\nend"},
+       "CVPBE09"},
+      {{.theory = "dft",
+        .multiplicity = 3,
+        .text = "dft\n  xc xperdew91 perdew91\nend"},
+       "PERDEW91"},
+      {{.theory = "dft",
+        .multiplicity = 3,
+        .text = "dft\n  xc slater vwn_3\nend"},
+       "VWN_3"},
+      {{.theory = "dft",
+        .multiplicity = 3,
+        .text = "dft\n  xc ssb-d\nend"},
+       "SSB-D"},
+      {{.theory = "dft", .text = "dft\n  xc becke86b perdew91\nend"},
+       "B86b"},
+      {{.theory = "dft", .text = "dft\n  xc m06-L\nend"}, "meta-GGA"},
+      {{.theory = "dft",
+        .text = "dft\n  xc xcamb88 1.00 lyp 0.81 vwn_5 0.19 hfexch 1.00\n"
+                "  cam 0.33 cam_alpha 0.19 cam_beta 0.46\nend"},
+       "range-separated"},
+      {{.theory = "dft", .text = "dft\n  xc pbe0\n  smear 0.01\nend"},
+       "smearing"},
+      {{.theory = "dft", .text = "dft\n  xc pbe0\n  rodft\nend"},
+       "restricted open-shell"},
+  };
+  for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); ++i) {
+    double hessian[N_COORDS * N_COORDS] = {0.0};
+    size_t size = 0;
+    unsigned char *message = water_message(&refused[i].setting, &size);
+    const NWChemCResult result = nwchemc_analytic_hessian(
+        N_ATOMS, kWaterAng, kWater, message, size, hessian);
+    free(message);
+    print_message("%s\n", result.message);
+    assert_int_equal(result.ok, 0);
+    assert_ptr_equal(strstr(result.message, "no analytic Hessian: "),
+                     result.message);
+    if (!strstr(result.message, refused[i].reason))
+      fail_msg("no \"%s\" in the reason", refused[i].reason);
+  }
+}
+
+// A term that is wrong for open shells only is no reason to refuse others.
+static void test_open_shell_functionals_with_an_analytic_hessian(void **state) {
+  (void)state;
+  double hessian[N_COORDS * N_COORDS] = {0.0};
+  const struct setting triplet = {
+      .theory = "dft", .multiplicity = 3, .text = "dft\n  xc pbe96\nend"};
+  analytic_hessian_at(&triplet, kWaterAng, hessian);
+  const struct setting closed = {.theory = "dft",
+                                 .text = "dft\n  xc xperdew91 perdew91\nend"};
+  analytic_hessian_at(&closed, kWaterAng, hessian);
 }
 
 // NWChem's last gradient belongs to a displaced geometry. The energy that
@@ -341,6 +447,9 @@ static void test_fixed_atom_stays(void **state) {
 
 int main(void) {
   const struct CMUnitTest tests[] = {
+      cmocka_unit_test(test_analytic_hessian_is_that_of_the_gradients),
+      cmocka_unit_test(test_methods_without_an_analytic_hessian),
+      cmocka_unit_test(test_open_shell_functionals_with_an_analytic_hessian),
       cmocka_unit_test(test_hessian_from_differences_of_nwchem),
       cmocka_unit_test(test_the_last_charge_of_a_long_list_counts),
       cmocka_unit_test(test_forces_and_hessian_next_to_a_charge),

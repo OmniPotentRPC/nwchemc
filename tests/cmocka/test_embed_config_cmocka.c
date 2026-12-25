@@ -150,6 +150,8 @@ static int g_energy_grad_calls = 0;
 static int g_energy_only_calls = 0;
 static int g_energy_only_cell_calls = 0;
 static int g_hessian_calls = 0;
+static int g_analytic_hessian_calls = 0;
+static const char *g_no_analytic_hessian = NULL;
 static int g_hessian_cell_calls = 0;
 static int g_dipole_calls = 0;
 static int g_dipole_cell_calls = 0;
@@ -968,6 +970,23 @@ int nwchemc_embed_hessian(const int *n_atoms, const double *positions_ang,
                               errmsg, errmsg_len);
 }
 
+int nwchemc_embed_analytic_hessian(const int *n_atoms,
+                                   const double *positions_ang,
+                                   const int *atomic_numbers, const int *charge,
+                                   const int *multiplicity,
+                                   double *hessian_h_bohr2, char *errmsg,
+                                   int errmsg_len) {
+  ++g_analytic_hessian_calls;
+  if (g_no_analytic_hessian) {
+    snprintf(errmsg, (size_t)errmsg_len, "no analytic Hessian: %s",
+             g_no_analytic_hessian);
+    return -1;
+  }
+  return capture_hessian_call(n_atoms, positions_ang, atomic_numbers, NULL,
+                              NULL, charge, multiplicity, hessian_h_bohr2,
+                              errmsg, errmsg_len);
+}
+
 int nwchemc_embed_hessian_cell(const int *n_atoms, const double *positions_ang,
                                const int *atomic_numbers,
                                const double *cell_ang, const int *has_cell,
@@ -1497,6 +1516,8 @@ static void reset_embed_captures(void) {
   g_energy_only_calls = 0;
   g_energy_only_cell_calls = 0;
   g_hessian_calls = 0;
+  g_analytic_hessian_calls = 0;
+  g_no_analytic_hessian = NULL;
   g_hessian_cell_calls = 0;
   g_dipole_calls = 0;
   g_dipole_cell_calls = 0;
@@ -5126,6 +5147,27 @@ static void test_direct_coordinate_abi_calls_embed_wrappers(void **state) {
   assert_int_equal(g_hessian_has_cell[0], 0);
   assert_close(hessian[0], 10.0, 1.0e-12);
   assert_close(hessian[35], 45.0, 1.0e-12);
+
+  reset_embed_captures();
+  memset(hessian, 0, sizeof(hessian));
+  hessian_result = nwchemc_analytic_hessian(2, positions, atomic_numbers,
+                                            message, message_size, hessian);
+  assert_int_equal(hessian_result.ok, 1);
+  assert_close(hessian_result.energy_h, -1.125, 1.0e-12);
+  assert_int_equal(g_analytic_hessian_calls, 1);
+  assert_int_equal(g_hessian_calls, 1);
+  assert_close(g_hessian_positions_ang[0][5], 0.7414, 1.0e-12);
+  assert_close(hessian[35], 45.0, 1.0e-12);
+
+  reset_embed_captures();
+  g_no_analytic_hessian = "NWChem has none for the theory mp2";
+  hessian_result = nwchemc_analytic_hessian(2, positions, atomic_numbers,
+                                            message, message_size, hessian);
+  assert_int_equal(hessian_result.ok, 0);
+  assert_string_equal(
+      hessian_result.message,
+      "no analytic Hessian: NWChem has none for the theory mp2");
+  assert_int_equal(g_hessian_calls, 0);
 
   reset_embed_captures();
   double optimized_positions[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};

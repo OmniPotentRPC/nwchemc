@@ -478,6 +478,9 @@ static void test_stub_reports_unavailable(void **state) {
   NWChemCResult hessian_result =
       nwchemc_hessian(0, NULL, NULL, NULL, 0, NULL);
   assert_int_equal(hessian_result.ok, 0);
+  NWChemCResult analytic_hessian_result =
+      nwchemc_analytic_hessian(0, NULL, NULL, NULL, 0, NULL);
+  assert_int_equal(analytic_hessian_result.ok, 0);
   assert_true(nwchemc_dipole != NULL);
   double dipole_au[3] = {0.0, 0.0, 0.0};
   NWChemCResult dipole_result =

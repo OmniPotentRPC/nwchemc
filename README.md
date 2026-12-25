@@ -260,7 +260,11 @@ the `cmocka` / `inventory` / `drivers` suites. Params mode needs a flat
 
 `nwchemc_hessian()` fills a dense row-major Cartesian Hessian in
 Hartree/Bohr^2. It accepts the same `NWChemParams` Cap'n Proto message as the
-energy/gradient call.
+energy/gradient call. Where NWChem has no analytic Hessian it takes central
+differences of gradients, and the result does not say so.
+`nwchemc_analytic_hessian()` returns the same matrix from the analytic code
+only. For a method without one, such as MP2, ROHF or a meta-GGA functional, it
+fails before any calculation, and the message gives the reason.
 `nwchemc_dipole()` fills a three-element total dipole vector in atomic units and
 returns the associated total energy in `NWChemCResult.energy_h`.
 `nwchemc_polarizability()` fills the 12-element NWChem `aoresponse:alpha`

@@ -379,6 +379,7 @@ static int exercise_coordinate_session_abi(void) {
       nwchemc_energy_gradient,
       nwchemc_energy_forces,
       nwchemc_hessian,
+      nwchemc_analytic_hessian,
       nwchemc_dipole,
       nwchemc_polarizability,
       nwchemc_quadrupole,

@@ -14,6 +14,8 @@ struct test_params {
   const char *theory;
   const char *scf_type;
   const char *task;
+  /* A singlet when 0. */
+  int multiplicity;
   const char *engine_path;
   const char *scratch_dir;
   const char *permanent_dir;
@@ -50,7 +52,7 @@ static inline unsigned char *make_params_message(const struct test_params *p,
   view.basis = test_text_from_cstr(p->basis);
   view.theory = test_text_from_cstr(p->theory);
   view.scfType = test_text_from_cstr(p->scf_type);
-  view.multiplicity = 1;
+  view.multiplicity = p->multiplicity ? p->multiplicity : 1;
   view.enginePath = test_text_from_cstr(p->engine_path);
   view.scratchDir = test_text_from_cstr(p->scratch_dir);
   view.permanentDir = test_text_from_cstr(p->permanent_dir);
