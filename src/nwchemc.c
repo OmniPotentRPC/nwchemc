@@ -4602,18 +4602,15 @@ static int apply_config_body(NWChemParams_ptr params_root,
   }
   /* DFT stanza XC is a functional label for DFT-class theories only.
    * Never rewrite theory; never overwrite scfType for HF-class theories. */
-  {
-    int dft_class =
-        span_starts_with(theory, theory_len, "dft") ||
-        span_starts_with(theory, theory_len, "tddft") ||
-        span_starts_with(theory, theory_len, "sodft");
-    if (dft_class && dft_xc.len > 0 && dft_xc.str) {
-      scf_type = dft_xc.str;
-      scf_len = (int)dft_xc.len;
-    }
-    if (dft_class && check_functional(scf_type, scf_len) != 0)
-      return -1;
+  const int dft_class = span_starts_with(theory, theory_len, "dft") ||
+                        span_starts_with(theory, theory_len, "tddft") ||
+                        span_starts_with(theory, theory_len, "sodft");
+  if (dft_class && dft_xc.len > 0 && dft_xc.str) {
+    scf_type = dft_xc.str;
+    scf_len = (int)dft_xc.len;
   }
+  if (dft_class && check_functional(scf_type, scf_len) != 0)
+    return -1;
 
   apply_env_hints(params);
   ensure_init();
@@ -4793,6 +4790,25 @@ static int apply_config_body(NWChemParams_ptr params_root,
   } while (0)
 
     PROMO_STR("scf:scftype", scf_wavefunction);
+    /* scfType asks for the same thing. Its default, rhf, asks for nothing. */
+    const capn_text scf_type_text = {scf_len, scf_type, NULL};
+    const char *wanted = dft_class                                 ? NULL
+                         : capn_text_iequals(scf_type_text, "uhf")  ? "uhf"
+                         : capn_text_iequals(scf_type_text, "rohf") ? "rohf"
+                                                                    : NULL;
+    if (wanted) {
+      if (scf_wavefunction.len > 0 &&
+          !capn_text_iequals(scf_wavefunction, wanted)) {
+        char reason[sizeof(g_last_error)];
+        snprintf(reason, sizeof(reason),
+                 "the parameters ask for two wavefunction types: %.*s in an "
+                 "scf stanza and %s as scfType",
+                 (int)scf_wavefunction.len, scf_wavefunction.str, wanted);
+        nwchemc_store_error(reason);
+        return -1;
+      }
+      PROMO_STR("scf:scftype", scf_type_text);
+    }
     PROMO_STR("scf:input vectors", scf_vectors_in);
     PROMO_STR("scf:output vectors", scf_vectors_out);
     if (scf_has_nopen)
@@ -4819,8 +4835,11 @@ static int apply_config_body(NWChemParams_ptr params_root,
       PROMO_DBL("dft:d_conv", dft_density_conv);
     if (dft_gradient_conv > 0.0)
       PROMO_DBL("dft:g_conv", dft_gradient_conv);
-    if (dft_odft)
+    if (dft_odft) {
+      const capn_text unrestricted = {3, "UHF", NULL};
       PROMO_INT("dft:ipol", 2);
+      PROMO_STR("dft:scftype", unrestricted);
+    }
     PROMO_TOGGLE_LOG("dft:diis", dft_diis);
     if (dft_nfock > 0)
       PROMO_INT("dft:nfock", dft_nfock);

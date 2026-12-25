@@ -1879,6 +1879,29 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
     )
     nwchemc_add_real_nwchem_test(nwchem-multiplicity nwchem-multiplicity)
 
+    add_executable(nwchem-spin-state tests/test_nwchem_spin_state.c)
+    target_sources(nwchem-spin-state PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
+    target_include_directories(nwchem-spin-state PRIVATE
+      ${NWCHEMC_INCLUDE_DIRS}
+      "${CMAKE_CURRENT_SOURCE_DIR}/schema"
+      "${NWCHEMC_SCHEMA_BUILD_DIR}"
+      ${CAPNP_C_INCLUDES}
+    )
+    target_link_libraries(nwchem-spin-state PRIVATE
+      nwchemc
+      capnp_c_runtime
+      PkgConfig::CMOCKA
+    )
+    if(NWCHEMC_M_LIBRARY)
+      target_link_libraries(nwchem-spin-state PRIVATE "${NWCHEMC_M_LIBRARY}")
+    endif()
+    target_compile_options(nwchem-spin-state PRIVATE ${NWCHEMC_COMMON_C_WARNINGS})
+    target_compile_definitions(nwchem-spin-state PRIVATE
+      "NWCHEMC_TEST_SCRATCH_DIR=\"${NWCHEMC_TEST_SCRATCH}\""
+      "NWCHEMC_TEST_PERMANENT_DIR=\"${NWCHEMC_TEST_PERMANENT}\""
+    )
+    nwchemc_add_real_nwchem_test(nwchem-spin-state nwchem-spin-state)
+
     add_executable(nwchem-session-result tests/test_nwchem_session_result.c)
     target_sources(nwchem-session-result PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
     target_include_directories(nwchem-session-result PRIVATE
