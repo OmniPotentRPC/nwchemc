@@ -12,7 +12,7 @@ rewriting ~theory~ from stanza content or legacy string hacks.
    verbatim (defaults ~scf~ / ~rhf~ only when the field is empty). Nothing later
    mutates ~task:theory~.
 2. *Typed promotion* — Cap'n Proto stanzas (~dft~, ~tddft~, ~tce~, ~mcscf~ via
-   blocks today, …) become RTDB puts under stable keys (~dft:xc~, ~tddft:nroots~,
+   blocks today, …) become RTDB puts under stable keys (~dft:direct~, ~tddft:nroots~,
    ~tce:model~, …). Stanzas never change ~theory~.
 3. *Residual text* — ~inputBlocks~ / directive leftovers run through
    ~nw_inp_from_character~ only for knobs without RTDB promotion. Prefer ~set~
@@ -20,8 +20,9 @@ rewriting ~theory~ from stanza content or legacy string hacks.
    input parser.
 4. *Reference class setup* — ~nwchemc_apply_method_state~ applies *reference*
    RTDB only:
-   - DFT-class theories (~dft~, ~tddft~, ~sodft~): ~dft:xc~ from ~scfType~ /
-     promoted XC, multiplicity, optional direct/smear.
+   - DFT-class theories (~dft~, ~tddft~, ~sodft~): the functional of
+     ~scfType~ or of the ~dft~ stanza as an ~xc~ line for NWChem's own reader,
+     multiplicity, optional direct/smear.
    - Otherwise molecular: SCF/HF reference (~scf:type~, ~scf:scftype~) for
      post-HF / MCSCF / SELCI / TCE / MP2 / CCSD.
 5. *Task* — ~task:theory~ = layer-1 string; ~task_energy~ / ~task_gradient~.

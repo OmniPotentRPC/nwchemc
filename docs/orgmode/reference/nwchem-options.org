@@ -11,8 +11,8 @@ stanzas for NWChem input blocks.
 | Field | NWChem role |
 |-------+-------------|
 | ~basis~ | Basis name passed to the embed bridge, for example ~sto-3g~ or ~def2-svp~. |
-| ~theory~ | Main task family, for example ~scf~ or ~dft~. Short aliases such as ~blyp~ select DFT. |
-| ~scfType~ | SCF type or DFT exchange-correlation keyword used by the bridge. |
+| ~theory~ | Main task family, for example ~scf~ or ~dft~. Any NWChem task name is passed on as written. |
+| ~scfType~ | SCF type (~rhf~, ~uhf~, ~rohf~), or for DFT the terms of NWChem's ~xc~ line, such as ~b3lyp~ or ~xpbe96 cpbe96~, or one of ~blyp~, ~bp86~, ~lda~ and ~pbe~. Another name is refused. |
 | ~charge~ | Molecular charge. |
 | ~multiplicity~ | Spin multiplicity, with values below one normalized to singlet for the embed call. With Hartree-Fock a value above one sets the number of open shells, also over ~nopen~ of an ~scf~ stanza or an input block. |
 | ~task~ | User task label, normally ~gradient~ for the current ABI call. |
@@ -98,7 +98,7 @@ has a direct RTDB/API path.
 2. ~nwchemc_params_render_embed_input_blocks~ renders stanzas with promoted DFT
    fields omitted (extra ~directives~ inside ~dft~ still render as text).
 3. ~nwchemc_embed_set_dft_direct~ stores ~xc~ as the effective DFT functional
-   (~cfg_scf~ / ~dft:xc~), and the legacy RTDB setup writes ~dft:direct~,
+   (~cfg_scf~), NWChem's own reader takes it as an ~xc~ line, and the legacy RTDB setup writes ~dft:direct~,
    ~int2e:filesize~, ~int2e:memsize~, ~dft:smear_sigma~, and ~dft:spinset~.
 
 ~nwchemc_params_extract_direct_set_strings~ reads text ~set key value~ stanzas.

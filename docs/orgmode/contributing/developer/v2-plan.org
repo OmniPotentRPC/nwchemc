@@ -352,7 +352,7 @@ keep NWChem atomic stress units.
 ~nwchemc_params_extract_direct_dft~ pulls ~xc~, ~direct~, and smearing from the
 typed ~NWChemDftStanza~ values. ~apply_config_to_embed~ uses
 ~nwchemc_params_render_embed_input_blocks~ (omits promoted DFT text) and
-~nwchemc_embed_set_dft_direct~ to apply xc via ~cfg_scf~/~dft:xc~. The
+~nwchemc_embed_set_dft_direct~ to apply xc as an ~xc~ line for NWChem's reader. The
 fixed-form RTDB setup writes ~dft:direct~, ~int2e:*~, ~dft:smear_sigma~, and
 ~dft:spinset~ for gradient and Hessian paths. Parser test:
 ~test_parser_extracts_direct_dft_options~ in ~tests/test_capnp_parser.c~;

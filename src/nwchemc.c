@@ -32,6 +32,9 @@ const char *nwchemc_last_error(void) { return g_last_error; }
 
 #ifdef NWCHEMC_HAS_NWCHEM
 
+/* Length of the functional in the Fortran bridge, with a blank at the end. */
+#define NWCHEMC_FUNCTIONAL_LEN 64
+
 /* The text for a failure of a callee that may have stored its own reason. */
 static void nwchemc_store_default_error(const char *msg) {
   if (!g_last_error[0])
@@ -1876,6 +1879,104 @@ static char *render_embed_input_text(NWChemParams_ptr params_root) {
     free(text);
   }
   return NULL;
+}
+
+/* The words of an xc line that NWChem 7.3.1 reads. It ends the process at a
+ * word that it does not know. */
+static const char *const k_xc_words[] = {
+    "acm", "b3lyp", "beckehandh", "hfexch", "becke88", "lyp", "perdew81",
+    "perdew86", "perdew91", "pw91lda", "slater", "vwn_1", "vwn_2", "vwn_3",
+    "vwn_4", "vwn_5", "vwn_1_rpa", "hcth", "becke97", "becke97-1", "cpbe96",
+    "xpbe96", "gill96", "xperdew91", "xhcth", "xbecke97", "xbecke97-1", "chcth",
+    "cbecke97", "cbecke97-1", "hcth120", "hcth147", "becke98", "pbe0",
+    "becke97gga1", "hcth407", "hcthp14", "optx", "optc", "becke97-2", "mpw91",
+    "ft97", "xft97", "cft97", "xpkzb99", "mpw1k", "cpkzb99", "hcth407p",
+    "xtpss03", "ctpss03", "xctpssh", "becke97-3", "op", "bop", "pbeop", "rpbe",
+    "revpbe", "bc95", "mpw1b95", "mpwb1k", "b1b95", "bb1k", "pw6b95", "pwb6k",
+    "m05", "m05-2x", "xpw6b95", "cpw6b95", "xpwb6k", "cpwb6k", "xm05", "cm05",
+    "xm05-2x", "cm05-2x", "vs98", "xvs98", "cvs98", "m06-l", "xm06-l", "cm06-l",
+    "m06-hf", "xm06-hf", "cm06-hf", "m06", "revm06", "revm06-l", "xm06", "cm06",
+    "m06-2x", "xm06-2x", "cm06-2x", "m08-hx", "xm08-hx", "cm08-hx", "m08-so",
+    "xm08-so", "cm08-so", "m11", "xm11", "cm11", "revm11", "m11-l", "xm11-l",
+    "cm11-l", "mn12-l", "mn12-sx", "m06-sx", "mn15-l", "mn15", "sogga",
+    "xsogga", "csogga", "sogga11", "xsogga11", "csogga11", "sogga11-x",
+    "xsogga11-x", "csogga11-x", "n12", "xn12", "cn12", "n12-sx", "xbnl07",
+    "becke97-d", "xcamb88", "xcampbe96", "mp2", "b2plyp", "xcamlsd", "xwpbe",
+    "ssb-d", "kt1", "kt2", "bhlyp", "b3p86", "b3pw91", "pbe96", "dldf",
+    "srhfexch", "hse03", "s12g", "s12h", "cam-s12g", "cam-s12h", "becke86b",
+    "xperdew86", "xmvs15", "cvpbe09", "mvs", "hle16", "scan", "scanl", "scan0",
+    "lb94", "rscan", "xncap", "ncap", "r2scan", "r2scanl", "xscan", "cscan",
+    "hcth147@tz2p", "wb97", "wb97x", "wb97x-d3", "xr2scan", "cr2scan",
+    "r2scan0", "ncapr", "local", "nonlocal",
+};
+
+/* Names of sums that NWChem has no word for. nwchemc_apply_dft_xc writes the
+ * sum. */
+static const char *const k_xc_sums[] = {"blyp", "bp86", "lda", "pbe"};
+
+static const char *const k_orbital_kinds[] = {"rhf", "uhf", "rohf",
+                                              "rks", "uks", "roks"};
+
+static int word_in(const char *word, int len, const char *const *words,
+                   size_t count) {
+  const capn_text text = {len, word, NULL};
+  for (size_t i = 0; i < count; ++i)
+    if (capn_text_iequals(text, words[i]))
+      return 1;
+  return 0;
+}
+
+static int is_number(const char *word, int len) {
+  char text[64];
+  char *end = NULL;
+  if (len <= 0 || (size_t)len >= sizeof(text) || !strchr("+-.0123456789", *word))
+    return 0;
+  memcpy(text, word, (size_t)len);
+  text[len] = '\0';
+  (void)strtod(text, &end);
+  return *end == '\0';
+}
+
+/* Whether NWChem can read a functional. Stores the reason when it cannot. */
+static int check_functional(const char *text, int len) {
+  char reason[sizeof(g_last_error)];
+  while (len > 0 && text[len - 1] == ' ')
+    --len;
+  if (len >= NWCHEMC_FUNCTIONAL_LEN) {
+    snprintf(reason, sizeof(reason),
+             "the functional has more than %d characters: write it as an xc "
+             "line in inputBlocks",
+             NWCHEMC_FUNCTIONAL_LEN - 1);
+    nwchemc_store_error(reason);
+    return -1;
+  }
+  if (len == 0 ||
+      word_in(text, len, k_orbital_kinds,
+              sizeof(k_orbital_kinds) / sizeof(k_orbital_kinds[0])) ||
+      word_in(text, len, k_xc_sums, sizeof(k_xc_sums) / sizeof(k_xc_sums[0])))
+    return 0;
+  int first = 1;
+  for (int i = 0; i < len;) {
+    if (text[i] == ' ' || text[i] == ',') {
+      ++i;
+      continue;
+    }
+    const int start = i;
+    while (i < len && text[i] != ' ' && text[i] != ',')
+      ++i;
+    if (!word_in(text + start, i - start, k_xc_words,
+                 sizeof(k_xc_words) / sizeof(k_xc_words[0])) &&
+        (first || !is_number(text + start, i - start))) {
+      snprintf(reason, sizeof(reason),
+               "NWChem has no functional named %.*s: write other terms as an "
+               "xc line in inputBlocks",
+               i - start, text + start);
+      nwchemc_store_error(reason);
+      return -1;
+    }
+    first = 0;
+  }
+  return 0;
 }
 
 static int apply_config_body(NWChemParams_ptr params_root,
@@ -4510,6 +4611,8 @@ static int apply_config_body(NWChemParams_ptr params_root,
       scf_type = dft_xc.str;
       scf_len = (int)dft_xc.len;
     }
+    if (dft_class && check_functional(scf_type, scf_len) != 0)
+      return -1;
   }
 
   apply_env_hints(params);
