@@ -5,6 +5,34 @@ This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 <!-- towncrier release notes start -->
 
+## [1.5.0](https://github.com/OmniPotentRPC/nwchemc/tree/v1.5.0) - 2026-12-25
+
+### Added
+
+- Added `nwchemc_analytic_hessian()`, which returns a Hessian from NWChem's analytic code only. For a method without one it fails before any calculation and gives the reason, where `nwchemc_hessian()` takes differences of gradients without saying so, returns a wrong matrix (CVPBE09 functional, and PERDEW91, VWN_3 and SSB-D with an open shell), or lets NWChem end the process (such as FT97, OP, OPTX and SOGGA functionals).
+
+### Changed
+
+- Some inputs give another energy than with 1.4.0, which computed something else than was asked for. Compare stored reference energies again for:
+    - a DFT functional by name other than `pbe0`, where 1.4.0 used the local density.
+    - a `multiplicity` above 1 with Hartree-Fock, the methods that start from it, or the plane wave methods, where it gave the singlet.
+    - `uhf` in an `scf` stanza or an input block, where it gave the ROHF energy of an open shell.
+    - gradient calls for different molecules with the same number of atoms, where it could repeat the molecule of the call before.
+    - runs of different charge, multiplicity or wavefunction in one directory. The energy can also be higher than before, because 1.4.0 went on from the orbitals of the other state. The singlet of O2 (6-31G) after its triplet is an example: the UHF energy is 0.052 Hartree higher if `nopen` gave the triplet, and the PBE0 energy with `odft` is 0.049 Hartree higher. The lower energies belong to a solution with broken symmetry. To get it, give the orbital file of the triplet in `vectorsInput`.
+- Two kinds of input that 1.4.0 accepted are errors now: two different wavefunction types, such as `uhf` in `scfType` and `rohf` in an input block, and a functional name that NWChem does not know. `nwchemc_last_error()` gives the reason.
+
+### Fixed
+
+- A Hartree-Fock Hessian after a DFT calculation in the same process no longer ends the process: nwchemc now clears the functional that NWChem keeps in memory before it runs a method without one.
+- A fatal NWChem error no longer ends the calling process. `errquit` during a library entry returns to that entry with `ok = 0` and the text NWChem printed, and the next geometry can be evaluated. An SCF that reports failure without `errquit` returns `Calculation failed to converge` in the same way. `ga_error` from Global Arrays and a signal still end the process; a caller that must survive those runs the engine in a process of its own.
+- A functional in `scfType`, in the `xc` field of a `dft` stanza, or in the common method specification now reaches NWChem. Every name except `pbe0`, such as `b3lyp`, was dropped without a word, and the calculation used the local density. `blyp`, `bp86`, `lda` and `pbe` stand for their sums, and a name that NWChem does not know is refused with the reason. An `xc` line in `inputBlocks` was not affected.
+- A gradient call computes the molecule that it is given. When the number of atoms was that of the call before, it kept the elements, the cell, the charge and the multiplicity of that call and returned them with a success status. A new charge or multiplicity at an unchanged geometry also counts as a new calculation for the energy and the other properties.
+- A gradient of a singlet works with `odft` of a `dft` stanza. It ended in "dft_gradient: ERROR ipol, nsets disagree".
+- The energy no longer depends on the electronic state of an earlier calculation in the same directory. After a change of the charge, the multiplicity or the kind of wavefunction, NWChem started from the orbital file of the other state and could converge to another solution, with a higher or a lower energy. Runs of the same state, such as the steps of a geometry optimization, still start from that file. `vectorsInput` can name the file of another state.
+- `multiplicity` now acts with `theory = "pspw"`, `"band"` and `"paw"`, which returned the energy of the singlet for every value. A change of the charge or the multiplicity starts them from new orbitals. They also run after a Gaussian calculation in the same directory, where they failed with "out of stack memory".
+- `multiplicity` now acts with `theory = "scf"` and with the theories that start from it. NWChem's SCF module takes the number of open shells and never received it, so a triplet came back with the energy of the singlet, and a molecule with an odd number of electrons ended the calling process.
+- `wavefunctionType` of an `scf` stanza and a line such as `uhf` in an input block now select the wavefunction. The default of `scfType`, `rhf`, replaced them without a word, and an open shell came back with the ROHF energy. Two different requests are an error.
+
 ## [1.4.0](https://github.com/OmniPotentRPC/nwchemc/tree/v1.4.0) - 2026-12-23
 
 ### Added

@@ -1,1 +1,0 @@
-`wavefunctionType` of an `scf` stanza and a line such as `uhf` in an input block now select the wavefunction. The default of `scfType`, `rhf`, replaced them without a word, and an open shell came back with the ROHF energy. Two different requests are an error.

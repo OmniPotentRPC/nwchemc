@@ -14,8 +14,8 @@ authors:
     email: rgoswami@ieee.org
     affiliation: TurtleTech ehf
     orcid: "https://orcid.org/0000-0002-2393-8056"
-version: "1.4.0"
-date-released: "2026-12-23"
+version: "1.5.0"
+date-released: "2026-12-25"
 license: MIT
 repository-code: "https://github.com/OmniPotentRPC/nwchemc"
 url: "https://nwchemc.rgoswami.me"
