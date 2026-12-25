@@ -287,6 +287,8 @@ class CMakeRealNWChemContractTest(unittest.TestCase):
                 "tests/test_nwchem_config_parity.c",
                 "nwchem-start-vectors",
                 "tests/test_nwchem_start_vectors.c",
+                "nwchem-multiplicity",
+                "tests/test_nwchem_multiplicity.c",
                 "nwchem-rgpot-smoke",
                 "tests/test_nwchem_rgpot_smoke.c",
                 "nwchem-derivatives",

@@ -14,7 +14,7 @@ stanzas for NWChem input blocks.
 | ~theory~ | Main task family, for example ~scf~ or ~dft~. Short aliases such as ~blyp~ select DFT. |
 | ~scfType~ | SCF type or DFT exchange-correlation keyword used by the bridge. |
 | ~charge~ | Molecular charge. |
-| ~multiplicity~ | Spin multiplicity, with values below one normalized to singlet for the embed call. |
+| ~multiplicity~ | Spin multiplicity, with values below one normalized to singlet for the embed call. With Hartree-Fock a value above one sets the number of open shells, also over ~nopen~ of an ~scf~ stanza or an input block. |
 | ~task~ | User task label, normally ~gradient~ for the current ABI call. |
 | ~title~ | Optional NWChem title/start prefix. |
 | ~memoryMb~ | Memory request in MiB; zero keeps the NWChem/runtime default. |
