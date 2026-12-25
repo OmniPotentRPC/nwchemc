@@ -161,7 +161,6 @@ C     another rank or thread still uses.
       call util_file_name('nwchemc_embed', .true., .false., rtdb_name)
       call nwchemc_close_other_units(rtdb_name)
       call nwchemc_drop_calc_files(rtdb_name)
-      call nwchemc_clear_warm
       call nwchemc_forget_applied_config
       hit = nwchemc_guard_cleanup_hit()
       zero = 0
@@ -242,7 +241,6 @@ C     baseline is this entry point's twin below.
       else
          errmsg = fallback
       endif
-      call nwchemc_clear_warm
       call nwchem_legacy_reset_rtdb(rtdb, ok)
       call nwchemc_remember_rtdb(rtdb)
       call util_file_name('nwchemc_embed', .true., .false., rtdb_name)
