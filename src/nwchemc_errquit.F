@@ -122,7 +122,7 @@ C     must not abort and must not jump again. The first message stands.
          if (nname .lt. 1) nname = 1
          if (nname .gt. 32) nname = 32
          write(text, 4) string(1:ntext), icode, cname(1:nname)
-    4    format(a, ' (', i12, ', ', a, ')')
+    4    format(a, ' (', i0, ', ', a, ')')
          call nwchemc_guard_store(text)
          call nwchemc_guard_leave
          call nwchemc_guard_jump

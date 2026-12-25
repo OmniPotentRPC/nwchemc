@@ -49,33 +49,115 @@ C     ga_valid_handle returns false outside that range.
       return
       end
 
-      subroutine nwchemc_close_other_units(keep)
+C     The calling program can have units and files of its own. Note which
+C     ones are there before a calculation, so that a failure takes away
+C     only what the calculation opened and wrote.
+      subroutine nwchemc_note_open_files
       implicit none
-#include "inp.fh"
-      character*(*) keep
-      integer i, nk
-      logical opened
-      character*1024 name
-      nk = inp_strlen(keep)
+#include "cfileprefix.fh"
+      integer i
+      integer*4 which
+      external nwchemc_note_files
+      logical was_open(199)
+      common /nwchemc_open_units/ was_open
+      save /nwchemc_open_units/
       do i = 1, 199
-         if (i .eq. 5 .or. i .eq. 6) goto 20
-         inquire(unit=i, opened=opened, name=name)
-         if (.not. opened) goto 20
-         if (nk .gt. 0) then
-            if (name(1:nk) .eq. keep(1:nk)) goto 20
-         endif
-         close(i, status='delete', err=20)
+         inquire(unit=i, opened=was_open(i))
+      enddo
+      which = 0
+      call nwchemc_note_files(which, scratch_dir, file_prefix)
+      which = 1
+      call nwchemc_note_files(which, permanent_dir, file_prefix)
+      return
+      end
+
+C     A unit can be on a file that NWChem only reads, such as one of the
+C     basis library, so it is closed without delete.
+      subroutine nwchemc_drop_open_files
+      implicit none
+#include "cfileprefix.fh"
+      integer i
+      integer*4 which
+      logical opened
+      character*256 rtdb_name
+      external util_file_name, nwchemc_drop_files
+      logical was_open(199)
+      common /nwchemc_open_units/ was_open
+      save /nwchemc_open_units/
+      do i = 1, 199
+         inquire(unit=i, opened=opened)
+         if (opened .and. .not. was_open(i)) close(i, err=20)
    20    continue
+      enddo
+      call util_file_name('nwchemc_embed', .true., .false., rtdb_name)
+      which = 0
+      call nwchemc_drop_files(which, file_prefix, rtdb_name)
+      which = 1
+      call nwchemc_drop_files(which, file_prefix, rtdb_name)
+      return
+      end
+
+C     NWChem keeps counts and flags of what is in progress, and errquit
+C     leaves them as they are. It has room for a handful of open geometries
+C     and basis sets and for a few print levels, and it starts restricted
+C     Hartree-Fock once at a time. While it reads input, the database is
+C     open to one rank, and the input reader counts the files it has put
+C     aside. The integrals and the grid stay in caches that only the end of
+C     a run drops: the next one would take those of another molecule. None
+C     of this outlives a calculation. util_print_pop at the outermost level
+C     calls errquit, which does nothing during the cleanup.
+      subroutine nwchemc_drop_progress(rtdb)
+      implicit none
+#include "nwc_const.fh"
+#include "basdeclsP.fh"
+#include "basP.fh"
+#include "geomP.fh"
+#include "crohf.fh"
+#include "rtdb.fh"
+      integer rtdb
+      integer i, max_print
+      parameter (max_print=16)
+      integer*4 one
+      logical status, bas_do_destroy, geom_destroy, int2e_file_close
+      external bas_do_destroy, geom_destroy, int2e_file_close
+      external util_print_pop, int_1e_uncache_ga
+      external nwchemc_guard_set_cleaning
+C     Both are in inpP.fh, which NWChem does not export.
+      integer include_level, save_level
+      common /inp_include_info/ include_level
+      common /inp_save_data/ save_level
+      do i = 1, max_print
+         call util_print_pop
+      enddo
+      one = 1
+      call nwchemc_guard_set_cleaning(one)
+      crohf_init_flag = -1
+      include_level = 0
+      save_level = 0
+      call int_1e_uncache_ga
+      status = int2e_file_close(.false.)
+      call nwchemc_drop_grid
+      status = rtdb_parallel(.true.)
+      call nwchemc_reset_geom_hold(rtdb)
+C     A basis refers to its geometry.
+      do i = 1, nbasis_bsmx
+         if (bsactive(i))
+     $      status = bas_do_destroy(i - Basis_Handle_Offset)
+      enddo
+      do i = 1, max_geom
+         if (active(i)) status = geom_destroy(i)
       enddo
       return
       end
 
-      subroutine nwchemc_drop_calc_files(keep)
+      subroutine nwchemc_drop_grid
       implicit none
-#include "cfileprefix.fh"
-      character*(*) keep
-      call nwchemc_unlink_prefix(scratch_dir, file_prefix, keep)
-      call nwchemc_unlink_prefix(permanent_dir, file_prefix, keep)
+#include "cgridfile.fh"
+      logical status, grid_file_close
+      external grid_file_close, grid_closecache
+      call grid_closecache
+      if (file_opened) status = grid_file_close(.false.)
+      oreopen = .false.
       return
       end
 
@@ -98,8 +180,6 @@ C     ga_valid_handle returns false outside that range.
       external nwchemc_runtime_mark_dead, nwchemc_guard_set_cleaning
       external nwchemc_forget_applied_config
       logical status
-      character*256 rtdb_name
-      external util_file_name
       integer b_mark, b_k, b_have, b_n
       integer b_ga(4096)
       common /nwchemc_guard_base/ b_mark, b_k, b_have, b_n, b_ga
@@ -123,6 +203,8 @@ C     another rank or thread still uses.
       endif
       one = 1
       call nwchemc_guard_set_cleaning(one)
+      rtdb = nwchemc_remembered_rtdb()
+      call nwchemc_drop_progress(rtdb)
       if (.not. ma_chop_stack(b_mark)) then
          call nwchemc_runtime_mark_dead
          zero = 0
@@ -155,12 +237,9 @@ C     another rank or thread still uses.
             if (.not. status) call nwchemc_runtime_mark_dead
          endif
       enddo
-      rtdb = nwchemc_remembered_rtdb()
+      call nwchemc_drop_open_files
       call nwchem_legacy_reset_rtdb(rtdb, ok)
       call nwchemc_remember_rtdb(rtdb)
-      call util_file_name('nwchemc_embed', .true., .false., rtdb_name)
-      call nwchemc_close_other_units(rtdb_name)
-      call nwchemc_drop_calc_files(rtdb_name)
       call nwchemc_forget_applied_config
       hit = nwchemc_guard_cleanup_hit()
       zero = 0
@@ -221,8 +300,7 @@ C     baseline is this entry point's twin below.
       integer rtdb, ok
       character*(*) fallback, errmsg
       logical converged, saw
-      character*256 rtdb_name
-      external util_file_name, nwchemc_forget_applied_config
+      external nwchemc_forget_applied_config
       saw = .false.
       converged = .true.
       if (rtdb_get(rtdb, 'scf:converged', mt_log, 1, converged)) then
@@ -241,11 +319,9 @@ C     baseline is this entry point's twin below.
       else
          errmsg = fallback
       endif
+      call nwchemc_drop_open_files
       call nwchem_legacy_reset_rtdb(rtdb, ok)
       call nwchemc_remember_rtdb(rtdb)
-      call util_file_name('nwchemc_embed', .true., .false., rtdb_name)
-      call nwchemc_close_other_units(rtdb_name)
-      call nwchemc_drop_calc_files(rtdb_name)
       call nwchemc_forget_applied_config
       return
       end
@@ -263,6 +339,7 @@ C     baseline is this entry point's twin below.
       endif
       k4 = kind
       call nwchemc_guard_set_kind(k4)
+      if (kind .eq. 2) call nwchemc_note_open_files
       nwchemc_guard_snapshot = 0
       return
       end

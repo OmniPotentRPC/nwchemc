@@ -6,12 +6,22 @@
  * linked before the NWChem archives, and the link keeps the first definition.
  * A wrap flag is not used: one of the two linkers this build supports has none.
  */
+#ifdef __APPLE__
+#define FILE_MTIME(st) (st).st_mtimespec
+#else
+#define _POSIX_C_SOURCE 200809L
+#define FILE_MTIME(st) (st).st_mtim
+#endif
+
 #include <setjmp.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include <dirent.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 enum { NWCHEMC_GUARD_MAX = 8 };
@@ -149,36 +159,112 @@ static void trim_copy(char *dst, size_t dst_len, const char *src, long long n) {
   }
 }
 
-static const char *base_name(const char *path) {
-  const char *slash = strrchr(path, '/');
-  return slash ? slash + 1 : path;
+/* The directories can hold files of the caller, so a failure removes only the
+ * files that the calculation wrote: the ones that are new or changed since
+ * nwchemc_note_files_ listed them. NWChem names its files PREFIX.SOMETHING. */
+enum { NOTED_DIRS = 2 };
+
+struct noted_file {
+  char *name;
+  struct timespec mtime;
+  off_t size;
+};
+
+static struct {
+  char path[1200];
+  struct noted_file *files;
+  size_t count;
+  int complete;
+} g_noted[NOTED_DIRS];
+
+static int is_calc_file(const char *name, const char *stem) {
+  size_t n = strlen(stem);
+  return strncmp(name, stem, n) == 0 && name[n] == '.';
 }
 
-/* Drop files the failed calculation left under dir. keep_path is the
- * database that the next calculation still has open. */
-void nwchemc_unlink_prefix_(char *dir, char *prefix, char *keep,
-                            long long dir_len, long long prefix_len,
-                            long long keep_len) {
-  char directory[1200];
-  char stem[300];
-  char keep_name[300];
-  trim_copy(directory, sizeof(directory), dir ? dir : "", dir_len);
-  trim_copy(stem, sizeof(stem), prefix ? prefix : "", prefix_len);
-  trim_copy(keep_name, sizeof(keep_name), keep ? keep : "", keep_len);
-  if (!directory[0] || !stem[0])
+static int stat_in(const char *directory, const char *name, char *path,
+                   size_t path_size, struct stat *st) {
+  int n = snprintf(path, path_size, "%s/%s", directory, name);
+  return n > 0 && (size_t)n < path_size && lstat(path, st) == 0 &&
+         S_ISREG(st->st_mode);
+}
+
+void nwchemc_note_files_(int *which, char *dir, char *prefix,
+                         long long dir_len, long long prefix_len) {
+  if (!which || *which < 0 || *which >= NOTED_DIRS)
     return;
-  const char *keep_base = base_name(keep_name);
-  DIR *listing = opendir(directory);
+  for (size_t i = 0; i < g_noted[*which].count; ++i)
+    free(g_noted[*which].files[i].name);
+  g_noted[*which].count = 0;
+  g_noted[*which].complete = 0;
+  trim_copy(g_noted[*which].path, sizeof(g_noted[*which].path), dir, dir_len);
+  char stem[300];
+  trim_copy(stem, sizeof(stem), prefix, prefix_len);
+  DIR *listing = stem[0] ? opendir(g_noted[*which].path) : NULL;
+  if (!listing)
+    return;
+  int complete = 1;
+  struct dirent *ent;
+  while (complete && (ent = readdir(listing)) != NULL) {
+    char path[1500];
+    struct stat st;
+    if (!is_calc_file(ent->d_name, stem) ||
+        !stat_in(g_noted[*which].path, ent->d_name, path, sizeof(path), &st))
+      continue;
+    size_t count = g_noted[*which].count;
+    struct noted_file *grown =
+        realloc(g_noted[*which].files, (count + 1) * sizeof(*grown));
+    if (grown)
+      g_noted[*which].files = grown;
+    char *name = grown ? malloc(strlen(ent->d_name) + 1) : NULL;
+    if (!name) {
+      complete = 0;
+      break;
+    }
+    strcpy(name, ent->d_name);
+    grown[count].name = name;
+    grown[count].mtime = FILE_MTIME(st);
+    grown[count].size = st.st_size;
+    g_noted[*which].count = count + 1;
+  }
+  closedir(listing);
+  g_noted[*which].complete = complete;
+}
+
+static int is_unchanged(int which, const char *name, const struct stat *st) {
+  for (size_t i = 0; i < g_noted[which].count; ++i) {
+    const struct noted_file *f = &g_noted[which].files[i];
+    if (strcmp(f->name, name) == 0)
+      return f->size == st->st_size &&
+             f->mtime.tv_sec == FILE_MTIME(*st).tv_sec &&
+             f->mtime.tv_nsec == FILE_MTIME(*st).tv_nsec;
+  }
+  return 0;
+}
+
+/* keep is the database, which is still open. */
+void nwchemc_drop_files_(int *which, char *prefix, char *keep,
+                         long long prefix_len, long long keep_len) {
+  if (!which || *which < 0 || *which >= NOTED_DIRS || !g_noted[*which].complete)
+    return;
+  char stem[300];
+  char keep_path[1500];
+  trim_copy(stem, sizeof(stem), prefix, prefix_len);
+  trim_copy(keep_path, sizeof(keep_path), keep, keep_len);
+  const char *slash = strrchr(keep_path, '/');
+  const char *keep_name = slash ? slash + 1 : keep_path;
+  DIR *listing = opendir(g_noted[*which].path);
   if (!listing)
     return;
   struct dirent *ent;
   while ((ent = readdir(listing)) != NULL) {
-    if (strncmp(ent->d_name, stem, strlen(stem)) != 0)
-      continue;
-    if (keep_base[0] && strcmp(ent->d_name, keep_base) == 0)
-      continue;
     char path[1500];
-    snprintf(path, sizeof(path), "%s/%s", directory, ent->d_name);
+    struct stat st;
+    if (!is_calc_file(ent->d_name, stem) ||
+        strcmp(ent->d_name, keep_name) == 0 ||
+        !stat_in(g_noted[*which].path, ent->d_name, path, sizeof(path), &st) ||
+        is_unchanged(*which, ent->d_name, &st))
+      continue;
     unlink(path);
   }
   closedir(listing);

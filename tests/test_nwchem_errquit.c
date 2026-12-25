@@ -1,6 +1,7 @@
 /* A geometry whose SCF cannot finish must return the text of that failure
  * and leave the process able to evaluate another geometry. The comparison
  * bound is the SCF threshold written in the input, 1.0e-8. */
+#define _POSIX_C_SOURCE 200809L
 #include "nwchemc.h"
 
 #include <dirent.h>
@@ -151,6 +152,23 @@ static void wipe_dir(const char *path) {
     unlink(full);
   }
   closedir(dir);
+}
+
+/* A file of the caller. Its name starts like those of the calculation. */
+static void write_caller_file(const char *dir) {
+  char path[4096];
+  snprintf(path, sizeof(path), "%s/nwchemc.toml", dir);
+  FILE *fp = fopen(path, "w");
+  assert_non_null(fp);
+  fputs("caller\n", fp);
+  fclose(fp);
+}
+
+static void require_caller_file(const char *dir) {
+  char path[4096];
+  snprintf(path, sizeof(path), "%s/nwchemc.toml", dir);
+  if (access(path, F_OK) != 0)
+    fail_msg("a failed calculation deleted %s", path);
 }
 
 /* The marker is one line on the standard error stream. The calculation
@@ -390,6 +408,9 @@ static void test_failed_scf_then_a_good_geometry(void **state) {
   double grad[6];
   memset(grad, 0, sizeof(grad));
 
+  write_caller_file(NWCHEMC_TEST_SCRATCH_DIR);
+  write_caller_file(NWCHEMC_TEST_PERMANENT_DIR);
+
   fprintf(stderr, "calling gradient with maxiter 2\n");
   fflush(stderr);
   NWChemCResult failed = eval_gradient(g_scf_short, grad);
@@ -459,6 +480,14 @@ static void test_failed_scf_then_a_good_geometry(void **state) {
   assert_int_equal(permanent1, permanent_held);
   if (n_ga1 > n_ga0 || fd1 > fd0 || scratch1 > scratch0 || permanent1 > permanent0)
     fail_msg("a count grew across the failures");
+
+  memset(grad, 0, sizeof(grad));
+  NWChemCResult last = eval_gradient(g_scf_good, grad);
+  if (!last.ok)
+    fail_msg("good SCF gradient after 100 failures failed: %s", last.message);
+  assert_matches_fresh(scf_fresh_e, scf_fresh_g, last.energy_h, grad);
+  require_caller_file(NWCHEMC_TEST_SCRATCH_DIR);
+  require_caller_file(NWCHEMC_TEST_PERMANENT_DIR);
   assert_outside_aborts();
 }
 

@@ -133,6 +133,8 @@ C     may set ccsd:restart again.
      $     restart_ccsd)
       if (.not. status) return
       call nwchemc_remember_rtdb(rtdb)
+C     The directories can be new, and the input is read after this.
+      call nwchemc_note_open_files
       ok = 0
       return
       end
