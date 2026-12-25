@@ -1826,6 +1826,29 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       "${NWCHEMC_FORCE_INPUT_H2_STRETCHED_BIN}"
     )
 
+    add_executable(nwchem-changed-molecule tests/test_nwchem_changed_molecule.c)
+    target_sources(nwchem-changed-molecule PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
+    target_include_directories(nwchem-changed-molecule PRIVATE
+      ${NWCHEMC_INCLUDE_DIRS}
+      "${CMAKE_CURRENT_SOURCE_DIR}/schema"
+      "${NWCHEMC_SCHEMA_BUILD_DIR}"
+      ${CAPNP_C_INCLUDES}
+    )
+    target_link_libraries(nwchem-changed-molecule PRIVATE
+      nwchemc
+      capnp_c_runtime
+      PkgConfig::CMOCKA
+    )
+    if(NWCHEMC_M_LIBRARY)
+      target_link_libraries(nwchem-changed-molecule PRIVATE "${NWCHEMC_M_LIBRARY}")
+    endif()
+    target_compile_options(nwchem-changed-molecule PRIVATE ${NWCHEMC_COMMON_C_WARNINGS})
+    target_compile_definitions(nwchem-changed-molecule PRIVATE
+      "NWCHEMC_TEST_SCRATCH_DIR=\"${NWCHEMC_TEST_SCRATCH}\""
+      "NWCHEMC_TEST_PERMANENT_DIR=\"${NWCHEMC_TEST_PERMANENT}\""
+    )
+    nwchemc_add_real_nwchem_test(nwchem-changed-molecule nwchem-changed-molecule)
+
     add_executable(nwchem-hessian tests/test_nwchem_hessian.c)
     target_link_libraries(nwchem-hessian PRIVATE nwchemc PkgConfig::CMOCKA)
     if(NWCHEMC_M_LIBRARY)

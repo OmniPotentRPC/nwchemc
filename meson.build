@@ -1503,6 +1503,26 @@ if get_option('with_tests')
       is_parallel: false,
       timeout: 600,
     )
+    nwchem_changed_molecule_test = executable(
+      'test_nwchem_changed_molecule',
+      'tests/test_nwchem_changed_molecule.c',
+      include_directories: [inc] + nwchemc_params_includes,
+      dependencies: [math_dep, cmocka_dep, nwchemc_dep] + nwchemc_params_deps,
+      c_args: common_c_args + [
+        '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
+        '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
+      ],
+    )
+    test(
+      'nwchem-changed-molecule',
+      nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_changed_molecule_test,
+      args: nwchem_test_mpi_ranks > 1
+        ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_changed_molecule_test]
+        : [],
+      env: nwchem_test_mpi_env,
+      is_parallel: false,
+      timeout: 600,
+    )
     nwchem_hessian_test = executable(
       'test_nwchem_hessian',
       'tests/test_nwchem_hessian.c',

@@ -283,6 +283,8 @@ class CMakeRealNWChemContractTest(unittest.TestCase):
         self.assert_contains_all(
             self.text,
             [
+                "nwchem-changed-molecule",
+                "tests/test_nwchem_changed_molecule.c",
                 "nwchem-config-parity",
                 "tests/test_nwchem_config_parity.c",
                 "nwchem-start-vectors",
