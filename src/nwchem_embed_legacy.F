@@ -684,10 +684,9 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       double precision grad_h_bohr(*)
       character*(*) errmsg
       integer n3
-      integer warm_n
       logical status, warm_ok
-      save warm_n
-      data warm_n / -1 /
+      logical nwchemc_same_setup
+      external nwchemc_same_setup
       external task_gradient, nwchemc_run_task, nwchemc_runs_dft
       logical task_gradient, nwchemc_run_task, nwchemc_runs_dft
       external nw_inp_from_character
@@ -697,7 +696,7 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       energy_h = 0.0d0
       errmsg = ' '
 C     Warm multi-call (Socket POSDATA parity): after the first successful
-C     full setup for this rtdb/atom count, only update coordinates then
+C     full setup of this molecule, only update coordinates then
 C     task_gradient. Re-doing basis/method/inputBlocks every force is ~5x
 C     slower than a live NWChem socket server on the same ranks.
       if (rtdb .lt. 0 .or. n_atoms .le. 0) then
@@ -705,15 +704,10 @@ C     slower than a live NWChem socket server on the same ranks.
          return
       endif
       n3 = 3 * n_atoms
-      warm_ok = (warm_n .eq. n_atoms)
-      if (warm_ok) then
-         call nwchemc_update_geometry_coords(rtdb, n_atoms, pos_ang,
-     $        errmsg, status)
-         if (.not. status) then
-            warm_n = -1
-            warm_ok = .false.
-         endif
-      endif
+      warm_ok = nwchemc_same_setup(rtdb, n_atoms, atmnrs, cell_ang,
+     $     has_cell, charge, mult)
+      if (warm_ok) call nwchemc_update_geometry_coords(rtdb, n_atoms,
+     $     pos_ang, errmsg, warm_ok)
       if (.not. warm_ok) then
 C     Full method setup (same as energy_only), including inputBlocks.
       call nwchemc_store_geometry_cell(rtdb, n_atoms, pos_ang,
@@ -768,11 +762,10 @@ C        atomic guess before reporting failure.
          if (status) status = nwchemc_run_task(rtdb, task_gradient)
          if (.not. status) then
             errmsg = 'task_gradient failed (warm and atomic guess)'
-            warm_n = -1
+            status = rtdb_delete(rtdb, 'nwchemc:setup')
             return
          endif
       endif
-      warm_n = n_atoms
       call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
      $     status)
       if (.not. status) then
@@ -2492,6 +2485,7 @@ C     every later run from the file that the run before it wrote.
       logical ok
       logical status, lval
       integer nopen, ival
+      integer setup(2)
       double precision chg
       character*255 tddft_fn
       character*32 tce_model_existing
@@ -2504,6 +2498,7 @@ C     New method/config: drop cached geometry handle.
       if (.not. nwchemc_runs_dft(theory_name))
      $   call nwchemc_forget_functional()
       chg = dble(charge)
+      call nwchemc_forget_convergence(rtdb, chg, mult)
       call nwchemc_rtdb_put_dbl(rtdb, 'charge', chg, status)
       ok = ok .and. status
       call nwchemc_rtdb_put_int(rtdb, 'spin mult', mult, status)
@@ -2711,6 +2706,77 @@ c        MCSCF active space comes from inputBlocks / typed sets, not defaults.
             endif
          endif
       endif
+C     The last step of a full setup: see nwchemc_same_setup.
+      if (ok) then
+         setup(1) = charge
+         setup(2) = mult
+         ok = rtdb_put(rtdb, 'nwchemc:setup', mt_int, 2, setup)
+      endif
+      return
+      end
+
+C     True if the database is set up for this molecule, so that a call has
+C     only new coordinates to store. nwchemc_store_geometry_cell begins a
+C     setup and removes the record, nwchemc_apply_method_state ends it and
+C     writes the record. A new configuration comes with an empty database.
+      logical function nwchemc_same_setup(rtdb, n_atoms, atmnrs,
+     $     cell_ang, has_cell, charge, mult)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+      integer rtdb, n_atoms, has_cell, charge, mult
+      integer atmnrs(*)
+      double precision cell_ang(*)
+      integer setup(2), shape(2), i
+      double precision cell(9)
+      integer, allocatable :: numbers(:)
+
+      nwchemc_same_setup = .false.
+      if (.not. rtdb_get(rtdb, 'nwchemc:setup', mt_int, 2, setup))
+     $     return
+      if (setup(1) .ne. charge .or. setup(2) .ne. mult) return
+      if (.not. rtdb_get(rtdb, 'nwchemc:setup shape', mt_int, 2,
+     $     shape)) return
+      if (shape(1) .ne. n_atoms) return
+      if ((shape(2) .ne. 0) .neqv. (has_cell .ne. 0)) return
+      allocate(numbers(n_atoms))
+      if (.not. rtdb_get(rtdb, 'nwchemc:setup atoms', mt_int, n_atoms,
+     $     numbers)) return
+      do i = 1, n_atoms
+         if (numbers(i) .ne. atmnrs(i)) return
+      enddo
+      if (has_cell .ne. 0) then
+         if (.not. rtdb_get(rtdb, 'nwchemc:setup cell', mt_dbl, 9,
+     $        cell)) return
+         do i = 1, 9
+            if (cell(i) .ne. cell_ang(i)) return
+         enddo
+      endif
+      nwchemc_same_setup = .true.
+      return
+      end
+
+C     NWChem returns the energy of the last run without a new one when
+C     that run converged for the same geometry and basis. It does not
+C     compare the charge and the multiplicity, because its own input always
+C     clears the mark of convergence.
+      subroutine nwchemc_forget_convergence(rtdb, charge, mult)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+      integer rtdb, mult
+      double precision charge
+      integer old_mult
+      double precision old_charge
+      logical status
+
+      if (rtdb_get(rtdb, 'charge', mt_dbl, 1, old_charge) .and.
+     $    rtdb_get(rtdb, 'spin mult', mt_int, 1, old_mult)) then
+         if (old_charge .eq. charge .and. old_mult .eq. mult) return
+      endif
+      status = rtdb_delete(rtdb, 'scf:converged')
+      status = rtdb_delete(rtdb, 'dft:converged')
+      status = rtdb_delete(rtdb, 'sodft:converged')
       return
       end
 
@@ -3288,6 +3354,7 @@ C     Live geometry handle in RTDB (no COMMON; GCC16 rejects COMMON+SAVE).
       character*(*) errmsg
       logical ok
       integer iat, i, j, geom, alloc_status
+      integer shape(2)
       double precision, allocatable :: coords(:,:)
       double precision, allocatable :: charge(:)
       double precision, allocatable :: mass(:)
@@ -3305,6 +3372,7 @@ C     Live geometry handle in RTDB (no COMMON; GCC16 rejects COMMON+SAVE).
       logical geom_amatrix_set, geom_isystype_set, geom_P1_set
 
       ok = .false.
+      status = rtdb_delete(rtdb, 'nwchemc:setup')
       if (n_atoms .le. 0) then
          errmsg = 'invalid geometry atom count'
          return
@@ -3387,6 +3455,17 @@ C     Live geometry handle in RTDB (no COMMON; GCC16 rejects COMMON+SAVE).
       endif
       if (.not. geom_destroy(geom)) then
          errmsg = 'geom_destroy failed'
+         return
+      endif
+      shape(1) = n_atoms
+      shape(2) = has_cell
+      status = rtdb_put(rtdb, 'nwchemc:setup shape', mt_int, 2, shape)
+      status = status .and. rtdb_put(rtdb, 'nwchemc:setup atoms',
+     $     mt_int, n_atoms, atmnrs)
+      if (has_cell .ne. 0) status = status .and.
+     $     rtdb_put(rtdb, 'nwchemc:setup cell', mt_dbl, 9, cell_ang)
+      if (.not. status) then
+         errmsg = 'rtdb_put of the molecule failed'
          return
       endif
       ok = .true.

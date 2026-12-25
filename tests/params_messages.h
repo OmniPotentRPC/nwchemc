@@ -37,6 +37,25 @@ static inline capn_text test_text_from_cstr(const char *s) {
   return text;
 }
 
+/* Writes the message flat and frees the arena. The caller frees the result. */
+static inline unsigned char *flat_message(struct capn *arena, size_t *size) {
+  size_t capacity = 4096u;
+  unsigned char *buffer = NULL;
+  int written = -1;
+  for (int attempt = 0; attempt < 16 && written < 0; ++attempt) {
+    unsigned char *grown = (unsigned char *)realloc(buffer, capacity);
+    assert_non_null(grown);
+    buffer = grown;
+    written = capn_write_mem(arena, buffer, capacity, 0);
+    capacity *= 2u;
+  }
+  assert_true(written > 0);
+  *size = (size_t)written;
+
+  capn_free(arena);
+  return buffer;
+}
+
 /* A flat message. The caller frees it. */
 static inline unsigned char *make_params_message(const struct test_params *p,
                                                  size_t *params_size) {
@@ -98,21 +117,40 @@ static inline unsigned char *make_params_message(const struct test_params *p,
   write_NWChemParams(&view, params);
   assert_int_equal(capn_setp(root, 0, params.p), 0);
 
-  size_t capacity = 4096u;
-  unsigned char *buffer = NULL;
-  int written = -1;
-  for (int attempt = 0; attempt < 16 && written < 0; ++attempt) {
-    unsigned char *grown = (unsigned char *)realloc(buffer, capacity);
-    assert_non_null(grown);
-    buffer = grown;
-    written = capn_write_mem(&arena, buffer, capacity, 0);
-    capacity *= 2u;
-  }
-  assert_true(written > 0);
-  *params_size = (size_t)written;
+  return flat_message(&arena, params_size);
+}
 
-  capn_free(&arena);
-  return buffer;
+/* A flat ForceInput message in Angstrom. The caller frees it. */
+static inline unsigned char *
+make_force_input_message(int n_atoms, const double *positions_ang,
+                         const int *atomic_numbers, int charge,
+                         int multiplicity, size_t *size) {
+  struct capn arena;
+  capn_init_malloc(&arena);
+  capn_ptr root = capn_root(&arena);
+  assert_int_not_equal(root.type, CAPN_NULL);
+  ForceInput_ptr input = new_ForceInput(root.seg);
+  assert_int_not_equal(input.p.type, CAPN_NULL);
+
+  struct ForceInput view;
+  memset(&view, 0, sizeof(view));
+  view.lengthUnit = test_text_from_cstr("angstrom");
+  view.energyUnit = test_text_from_cstr("hartree");
+  view.hasCharge = 1;
+  view.charge = charge;
+  view.hasMultiplicity = 1;
+  view.multiplicity = multiplicity;
+  view.pos = capn_new_list64(root.seg, 3 * n_atoms);
+  for (int i = 0; i < 3 * n_atoms; ++i)
+    assert_int_equal(
+        capn_set64(view.pos, i, capn_from_f64(positions_ang[i])), 0);
+  view.atmnrs = capn_new_list32(root.seg, n_atoms);
+  for (int i = 0; i < n_atoms; ++i)
+    assert_int_equal(
+        capn_set32(view.atmnrs, i, (uint32_t)atomic_numbers[i]), 0);
+  write_ForceInput(&view, input);
+  assert_int_equal(capn_setp(root, 0, input.p), 0);
+  return flat_message(&arena, size);
 }
 
 #endif /* NWCHEMC_TESTS_PARAMS_MESSAGES_H */

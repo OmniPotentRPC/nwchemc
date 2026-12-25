@@ -1,0 +1,1 @@
+A gradient call computes the molecule that it is given. When the number of atoms was that of the call before, it kept the elements, the cell, the charge and the multiplicity of that call and returned them with a success status. A new charge or multiplicity at an unchanged geometry also counts as a new calculation for the energy and the other properties.
