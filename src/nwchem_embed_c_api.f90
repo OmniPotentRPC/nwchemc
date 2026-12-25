@@ -65,6 +65,7 @@ module nwchem_embed_c_api
   public :: nwchemc_embed_energy_grad
   public :: nwchemc_embed_energy_grad_cell
   public :: nwchemc_embed_hessian
+  public :: nwchemc_embed_analytic_hessian
   public :: nwchemc_embed_hessian_cell
   public :: nwchemc_embed_dipole
   public :: nwchemc_embed_dipole_cell
@@ -508,7 +509,7 @@ module nwchem_embed_c_api
         brillouin_has_options, brillouin_zone_name, &
         brillouin_monkhorst_pack, brillouin_max_kpoints_print, &
         brillouin_kvector_count, brillouin_kvectors, &
-        energy_h, hessian_h_bohr2, errmsg, ok)
+        analytic_only, energy_h, hessian_h_bohr2, errmsg, ok)
       import :: real64
       integer, intent(in) :: rtdb, n_atoms
       real(real64), intent(in) :: pos_ang(*)
@@ -545,6 +546,7 @@ module nwchem_embed_c_api
       real(real64), intent(in) :: brillouin_kvectors(*)
       real(real64), intent(in) :: dft_smear_sigma
       real(real64), intent(in) :: scf_thresh, scf_tol2e
+      integer, intent(in) :: analytic_only
       real(real64), intent(out) :: energy_h
       real(real64), intent(out) :: hessian_h_bohr2(*)
       character(len=*), intent(out) :: errmsg
@@ -2738,9 +2740,33 @@ contains
     empty_cell = 0.0_c_double
     no_cell = 0_c_int
     rc = nwchemc_embed_hessian_impl(n_atoms, positions_ang, atomic_numbers, &
-        empty_cell, no_cell, charge, mult, hessian_h_bohr2, errmsg, &
+        empty_cell, no_cell, charge, mult, 0, hessian_h_bohr2, errmsg, &
         errmsg_len)
   end function nwchemc_embed_hessian
+
+  !> Dense Cartesian Hessian from NWChem's analytic code, or a failure whose
+  !> message says why NWChem has none. Never differences of gradients.
+  function nwchemc_embed_analytic_hessian(n_atoms, positions_ang, &
+      atomic_numbers, charge, mult, hessian_h_bohr2, errmsg, &
+      errmsg_len) result(rc) bind(C, name='nwchemc_embed_analytic_hessian')
+    integer(c_int), intent(in) :: n_atoms
+    real(c_double), intent(in) :: positions_ang(*)
+    integer(c_int), intent(in) :: atomic_numbers(*)
+    integer(c_int), intent(in) :: charge
+    integer(c_int), intent(in) :: mult
+    real(c_double), intent(out) :: hessian_h_bohr2(*)
+    character(kind=c_char), intent(out) :: errmsg(*)
+    integer(c_int), intent(in), value :: errmsg_len
+    integer(c_int) :: rc
+    real(c_double) :: empty_cell(9)
+    integer(c_int) :: no_cell
+
+    empty_cell = 0.0_c_double
+    no_cell = 0_c_int
+    rc = nwchemc_embed_hessian_impl(n_atoms, positions_ang, atomic_numbers, &
+        empty_cell, no_cell, charge, mult, 1, hessian_h_bohr2, errmsg, &
+        errmsg_len)
+  end function nwchemc_embed_analytic_hessian
 
   !> Dense Cartesian Hessian with an optional 3x3 cell.
   function nwchemc_embed_hessian_cell(n_atoms, positions_ang, &
@@ -2759,12 +2785,12 @@ contains
     integer(c_int) :: rc
 
     rc = nwchemc_embed_hessian_impl(n_atoms, positions_ang, atomic_numbers, &
-        cell_ang, has_cell, charge, mult, hessian_h_bohr2, errmsg, errmsg_len)
+        cell_ang, has_cell, charge, mult, 0, hessian_h_bohr2, errmsg, errmsg_len)
   end function nwchemc_embed_hessian_cell
 
   function nwchemc_embed_hessian_impl(n_atoms, positions_ang, &
-      atomic_numbers, cell_ang, has_cell, charge, mult, hessian_h_bohr2, &
-      errmsg, errmsg_len) result(rc)
+      atomic_numbers, cell_ang, has_cell, charge, mult, analytic_only, &
+      hessian_h_bohr2, errmsg, errmsg_len) result(rc)
     integer(c_int), intent(in) :: n_atoms
     real(c_double), intent(in) :: positions_ang(*)
     integer(c_int), intent(in) :: atomic_numbers(*)
@@ -2772,6 +2798,7 @@ contains
     integer(c_int), intent(in) :: has_cell
     integer(c_int), intent(in) :: charge
     integer(c_int), intent(in) :: mult
+    integer, intent(in) :: analytic_only
     real(c_double), intent(out) :: hessian_h_bohr2(*)
     character(kind=c_char), intent(out) :: errmsg(*)
     integer(c_int), intent(in), value :: errmsg_len
@@ -2866,7 +2893,7 @@ contains
         applied_brillouin_has_options, applied_brillouin_zone_name, &
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
-        energy_h, hess, msg, ok)
+        analytic_only, energy_h, hess, msg, ok)
     if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, n2

@@ -135,7 +135,7 @@ static void test_class_partition_counts(void **state) {
   assert_int_equal((int)fields, 14);
   assert_int_equal((int)schema_fields, 1153);
   assert_int_equal((int)schema_methods, 15);
-  assert_int_equal((int)abis, 121);
+  assert_int_equal((int)abis, 122);
   assert_int_equal((int)(mods + stanzas + fields + schema_fields +
                          schema_methods + abis),
                    (int)nwchemc_feature_count());
@@ -186,6 +186,7 @@ static void test_abi_entrypoints_interned(void **state) {
       "abi.nwchemc_energy",
       "abi.nwchemc_energy_forces",
       "abi.nwchemc_hessian",
+      "abi.nwchemc_analytic_hessian",
       "abi.nwchemc_dipole",
       "abi.nwchemc_polarizability",
       "abi.nwchemc_quadrupole",

@@ -176,6 +176,7 @@ class MesonInstallContractTest(unittest.TestCase):
             "nwchemc_energy",
             "nwchemc_energy_forces",
             "nwchemc_hessian",
+            "nwchemc_analytic_hessian",
             "nwchemc_dipole",
             "nwchemc_polarizability",
             "nwchemc_quadrupole",

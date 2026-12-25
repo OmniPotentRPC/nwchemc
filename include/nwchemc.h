@@ -119,8 +119,10 @@ NWCHEMC_API NWChemCResult nwchemc_energy_forces(
 /**
  * @brief Compute a Cartesian nuclear Hessian for an atomic configuration.
  *
- * Next to point charges and with constraint springs the Hessian comes from
- * central differences of gradients.
+ * Where NWChem has no analytic Hessian, and next to point charges and with
+ * constraint springs, the Hessian comes from central differences of gradients
+ * and nothing in the result says so. `nwchemc_analytic_hessian()` refuses
+ * those cases.
  *
  * @param n_atoms Number of atoms.
  * @param positions_ang Flat Cartesian coordinate array in Angstrom, length
@@ -134,6 +136,29 @@ NWCHEMC_API NWChemCResult nwchemc_energy_forces(
  *         `positions_ang`, also when NWChem takes differences of gradients.
  */
 NWCHEMC_API NWChemCResult nwchemc_hessian(
+    int n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const void *params_capnp, size_t params_capnp_size_bytes,
+    double *hessian_h_bohr2);
+
+/**
+ * @brief Compute an analytic Cartesian Hessian, or say why there is none.
+ *
+ * The arguments, the units and the layout are those of `nwchemc_hessian()`.
+ * This function never returns differences of gradients. It fails, with
+ * `ok == 0` and a `message` that starts with `no analytic Hessian:` and gives
+ * the reason, before any calculation starts for:
+ * - each theory other than `scf` and `dft`, such as MP2 and coupled cluster
+ * - restricted open-shell Hartree-Fock and DFT
+ * - meta-GGA and range-separated functionals, and functionals with a term for
+ *   which NWChem has none or wrong ones, such as FT97, OP, OPTX and CVPBE09,
+ *   or PERDEW91 (also in B3PW91), VWN_3 and SSB-D with an open shell
+ * - fractional occupations (smearing), the self-interaction correction,
+ *   constrained DFT, LB94 and CS00 potentials, and frozen density embedding
+ * - a charge density fit, relativistic all-electron methods and COSMO
+ * - point charges, an electric field, and constraint springs
+ * - an input that asks for a numerical Hessian
+ */
+NWCHEMC_API NWChemCResult nwchemc_analytic_hessian(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *hessian_h_bohr2);

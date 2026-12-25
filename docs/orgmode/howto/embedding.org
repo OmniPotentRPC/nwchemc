@@ -336,6 +336,25 @@ return nuclear gradients in Hartree per Bohr.
 ~nwchemc_hessian()~, ~nwchemc_session_calculate_hessian()~, and
 ~nwchemc_calculate_hessian()~ fill a dense row-major Cartesian Hessian in
 Hartree per Bohr squared, with length ~(natoms * 3) * (natoms * 3)~.
+Where NWChem has no analytic Hessian, these calls take central differences of
+gradients, and the result does not say so.
+~nwchemc_analytic_hessian()~ takes the arguments of ~nwchemc_hessian()~ and
+returns a matrix from the analytic code only.
+It fails before any calculation, with a message that starts with
+~no analytic Hessian:~ and gives the reason, for every theory other than ~scf~
+and ~dft~, for restricted open shells, for meta-GGA and range-separated
+functionals, for functionals with a term for which NWChem has no second
+derivatives or wrong ones (such as FT97, OP, OPTX and CVPBE09, and with an open
+shell also PERDEW91, VWN_3 and SSB-D), for fractional occupations, for
+relativistic all-electron methods, for a charge density fit, for COSMO, and
+next to point charges, electric fields and constraint springs.
+With NWChem's default convergence, elements of a DFT Hessian and differences of
+the gradients can disagree by about 1e-3 Hartree per Bohr squared.
+Tighter convergence brings that to about 2e-5: in ~inputBlocks~, give
+~convergence density 1e-8 gradient 1e-7~ in the ~dft~ block and
+~set cphf:thresh double 1d-8~.
+An open shell with LYP in the functional, such as BLYP and B3LYP, is the
+exception: for the NH2 radical about 6e-4 remains, also on the ~xfine~ grid.
 ~nwchemc_session_calculate_hessian_result()~ and
 ~nwchemc_calculate_hessian_result()~ write that same Hessian to
 ~PotentialResult.hessian~ after conversion to

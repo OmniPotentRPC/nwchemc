@@ -182,6 +182,16 @@ int nwchemc_embed_hessian(const int *n_atoms, const double *positions_ang,
   snprintf(errmsg, (size_t)errmsg_len, "ok");
   return 0;
 }
+int nwchemc_embed_analytic_hessian(const int *n_atoms,
+                                   const double *positions_ang,
+                                   const int *atomic_numbers, const int *charge,
+                                   const int *multiplicity,
+                                   double *hessian_h_bohr2, char *errmsg,
+                                   int errmsg_len) {
+  return nwchemc_embed_hessian(n_atoms, positions_ang, atomic_numbers, charge,
+                               multiplicity, hessian_h_bohr2, errmsg,
+                               errmsg_len);
+}
 int nwchemc_embed_hessian_cell(const int *n_atoms, const double *positions_ang,
                                const int *atomic_numbers,
                                const double *cell_ang, const int *has_cell,

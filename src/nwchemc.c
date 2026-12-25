@@ -144,6 +144,10 @@ extern int nwchemc_embed_hessian(const int *n_atoms,
                                  const int *multiplicity,
                                  double *hessian_h_bohr2, char *errmsg,
                                  int errmsg_len);
+extern int nwchemc_embed_analytic_hessian(
+    const int *n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const int *charge, const int *multiplicity, double *hessian_h_bohr2,
+    char *errmsg, int errmsg_len);
 extern int nwchemc_embed_hessian_cell(
     const int *n_atoms, const double *positions_ang, const int *atomic_numbers,
     const double *cell_ang, const int *has_cell, const int *charge,
@@ -5205,7 +5209,14 @@ NWChemCResult nwchemc_energy_forces(
   return r;
 }
 
-NWChemCResult nwchemc_hessian(
+typedef int (*embed_hessian_fn)(const int *n_atoms, const double *positions_ang,
+                                const int *atomic_numbers, const int *charge,
+                                const int *multiplicity,
+                                double *hessian_h_bohr2, char *errmsg,
+                                int errmsg_len);
+
+static NWChemCResult run_hessian(
+    embed_hessian_fn embed_hessian,
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *hessian_h_bohr2) {
@@ -5243,9 +5254,8 @@ NWChemCResult nwchemc_hessian(
   int ch = params.charge;
   int mult = params.multiplicity > 0 ? params.multiplicity : 1;
   double eh = 0.0;
-  int rc = nwchemc_embed_hessian(&n, positions_ang, atomic_numbers, &ch, &mult,
-                                 hessian_h_bohr2, errmsg,
-                                 (int)sizeof(errmsg) - 1);
+  int rc = embed_hessian(&n, positions_ang, atomic_numbers, &ch, &mult,
+                         hessian_h_bohr2, errmsg, (int)sizeof(errmsg) - 1);
   nwchemc_params_release(&arena);
   if (rc != 0) {
     snprintf(r.message, sizeof(r.message), "%s",
@@ -5260,6 +5270,24 @@ NWChemCResult nwchemc_hessian(
   r.energy_h = eh;
   snprintf(r.message, sizeof(r.message), "ok");
   return r;
+}
+
+NWChemCResult nwchemc_hessian(
+    int n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const void *params_capnp, size_t params_capnp_size_bytes,
+    double *hessian_h_bohr2) {
+  return run_hessian(nwchemc_embed_hessian, n_atoms, positions_ang,
+                     atomic_numbers, params_capnp, params_capnp_size_bytes,
+                     hessian_h_bohr2);
+}
+
+NWChemCResult nwchemc_analytic_hessian(
+    int n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const void *params_capnp, size_t params_capnp_size_bytes,
+    double *hessian_h_bohr2) {
+  return run_hessian(nwchemc_embed_analytic_hessian, n_atoms, positions_ang,
+                     atomic_numbers, params_capnp, params_capnp_size_bytes,
+                     hessian_h_bohr2);
 }
 
 NWChemCResult nwchemc_dipole(
@@ -10581,6 +10609,23 @@ NWChemCResult nwchemc_energy_forces(
 }
 
 NWChemCResult nwchemc_hessian(
+    int n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const void *params_capnp, size_t params_capnp_size_bytes,
+    double *hessian_h_bohr2) {
+  (void)n_atoms;
+  (void)positions_ang;
+  (void)atomic_numbers;
+  (void)params_capnp;
+  (void)params_capnp_size_bytes;
+  (void)hessian_h_bohr2;
+  NWChemCResult r;
+  r.ok = 0;
+  r.energy_h = 0.0;
+  snprintf(r.message, sizeof(r.message), "compiled without NWCHEMC_HAS_NWCHEM");
+  return r;
+}
+
+NWChemCResult nwchemc_analytic_hessian(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,
     double *hessian_h_bohr2) {

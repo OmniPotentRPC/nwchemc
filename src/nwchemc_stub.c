@@ -102,6 +102,22 @@ NWChemCResult nwchemc_hessian(
   return r;
 }
 
+NWChemCResult nwchemc_analytic_hessian(
+    int n_atoms, const double *positions_ang, const int *atomic_numbers,
+    const void *params_capnp, size_t params_capnp_size_bytes,
+    double *hessian_h_bohr2) {
+  (void)n_atoms;
+  (void)positions_ang;
+  (void)atomic_numbers;
+  (void)params_capnp;
+  (void)params_capnp_size_bytes;
+  (void)hessian_h_bohr2;
+  NWChemCResult r = {0, 0.0, {0}};
+  snprintf(r.message, sizeof(r.message),
+           "NWChem embed not available in nwchemc stub");
+  return r;
+}
+
 NWChemCResult nwchemc_dipole(
     int n_atoms, const double *positions_ang, const int *atomic_numbers,
     const void *params_capnp, size_t params_capnp_size_bytes,

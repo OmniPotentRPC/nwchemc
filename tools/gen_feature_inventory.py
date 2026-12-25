@@ -297,6 +297,11 @@ def main() -> int:
                 "embed": "runs Cartesian Hessian",
             },
             {
+                "name": "nwchemc_analytic_hessian",
+                "stub": "fails ok==0",
+                "embed": "runs analytic Hessian or says why there is none",
+            },
+            {
                 "name": "nwchemc_dipole",
                 "stub": "fails ok==0",
                 "embed": "runs total dipole",

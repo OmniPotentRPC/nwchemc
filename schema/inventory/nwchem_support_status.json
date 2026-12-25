@@ -15,14 +15,14 @@
     "absent": "Not present (unused for interned inventory rows)"
   },
   "inventory": "schema/inventory/nwchem_features.json",
-  "row_count": 1432,
+  "row_count": 1433,
   "counts_by_tier": {
-    "tested": 614,
-    "text": 651,
-    "schema": 166,
+    "tested": 615,
+    "text": 652,
+    "schema": 165,
     "embed": 1
   },
-  "done_count": 615,
+  "done_count": 616,
   "not_done_count": 817,
   "features": [
     {
@@ -8933,7 +8933,7 @@
       "feature_id": "field.MullerBrownParams.amplitude",
       "class": "schema_field",
       "schema_path": "MullerBrownParams.amplitude",
-      "support_tier": "schema",
+      "support_tier": "text",
       "embed_applicable": false,
       "done": false
     },
@@ -10557,6 +10557,14 @@
       "feature_id": "abi.nwchemc_hessian",
       "class": "abi",
       "schema_path": "nwchemc_hessian",
+      "support_tier": "tested",
+      "embed_applicable": true,
+      "done": true
+    },
+    {
+      "feature_id": "abi.nwchemc_analytic_hessian",
+      "class": "abi",
+      "schema_path": "nwchemc_analytic_hessian",
       "support_tier": "tested",
       "embed_applicable": true,
       "done": true

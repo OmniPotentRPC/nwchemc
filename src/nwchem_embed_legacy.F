@@ -202,25 +202,298 @@ C     of gradients have both.
 #include "rtdb.fh"
       integer rtdb
       logical ok
-      logical numerical
+      logical numerical, springs
+      character*255 name
+
+      ok = .true.
+      if (rtdb_get(rtdb, 'task:numerical', mt_log, 1, numerical)) return
+      numerical = rtdb_cget(rtdb, 'bq', 1, name)
+      call nwchemc_constraint_springs(rtdb, springs)
+      if (springs) numerical = .true.
+      if (numerical) ok = rtdb_put(rtdb, 'task:numerical', mt_log, 1,
+     $     numerical)
+      return
+      end
+
+      subroutine nwchemc_constraint_springs(rtdb, springs)
+      implicit none
+      integer rtdb
+      logical springs
       character*255 name
       external cons_active, cons_get_namespace
       external cons_hbonds, cons_hdihed, cons_hbondings, cons_pbondings
       logical cons_active
       logical cons_hbonds, cons_hdihed, cons_hbondings, cons_pbondings
 
-      ok = .true.
-      if (rtdb_get(rtdb, 'task:numerical', mt_log, 1, numerical)) return
-      numerical = rtdb_cget(rtdb, 'bq', 1, name)
-      if (.not. numerical .and. cons_active(rtdb)) then
-         call cons_get_namespace(name, rtdb)
-         numerical = cons_hbonds(name, rtdb)
-         if (cons_hdihed(name, rtdb)) numerical = .true.
-         if (cons_hbondings(name, rtdb)) numerical = .true.
-         if (cons_pbondings(name, rtdb)) numerical = .true.
+      springs = .false.
+      if (.not. cons_active(rtdb)) return
+      call cons_get_namespace(name, rtdb)
+      springs = cons_hbonds(name, rtdb)
+      if (cons_hdihed(name, rtdb)) springs = .true.
+      if (cons_hbondings(name, rtdb)) springs = .true.
+      if (cons_pbondings(name, rtdb)) springs = .true.
+      return
+      end
+
+C     Say why NWChem has no analytic Hessian for the calculation in the
+C     database, or leave reason blank. NWChem's own task turns to
+C     differences of gradients for some of these cases, ends the process
+C     for others, and for the rest it returns a matrix with terms missing.
+C     The energy run sets some of the keys, so ask before it and after it.
+      subroutine nwchemc_no_analytic_hessian(rtdb, reason)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+#include "inp.fh"
+      integer rtdb
+      character*(*) reason
+      character*32 theory
+      character*8 scftype
+      character*255 name
+      integer nopen, ival
+      logical flag, springs
+      double precision sigma
+      logical hess_check
+      external hess_check
+
+      reason = ' '
+      if (.not. rtdb_cget(rtdb, 'task:theory', 1, theory)) then
+         reason = 'the theory is not set'
+         return
       endif
-      if (numerical) ok = rtdb_put(rtdb, 'task:numerical', mt_log, 1,
-     $     numerical)
+      if (.not. inp_compare(.false., theory, 'scf') .and.
+     $    .not. inp_compare(.false., theory, 'dft')) then
+         reason = 'NWChem has none for the theory '//
+     $        theory(1:inp_strlen(theory))//', only for scf and dft'
+         return
+      endif
+      if (rtdb_get(rtdb, 'task:numerical', mt_log, 1, flag)) then
+         if (flag) then
+            reason = 'the input asks for a numerical Hessian'
+            return
+         endif
+      endif
+      if (rtdb_cget(rtdb, 'bq', 1, name)) then
+         reason = 'NWChem has no terms for point charges in it'
+         return
+      endif
+      call nwchemc_constraint_springs(rtdb, springs)
+      if (springs) then
+         reason = 'NWChem has no terms for constraint springs in it'
+         return
+      endif
+
+      if (inp_compare(.false., theory, 'scf')) then
+         if (.not. rtdb_get(rtdb, 'scf:nopen', mt_int, 1, nopen))
+     $        nopen = 0
+         if (.not. rtdb_cget(rtdb, 'scf:scftype', 1, scftype)) then
+            scftype = 'RHF'
+            if (nopen .gt. 0) scftype = 'ROHF'
+         endif
+         if (inp_compare(.false., scftype, 'ROHF')) then
+            reason = 'NWChem has none for restricted open-shell '//
+     $           'Hartree-Fock (ROHF); use UHF'
+            return
+         endif
+      else
+         if (rtdb_get(rtdb, 'dft:fractional_occup', mt_log, 1,
+     $        flag)) then
+            if (flag) reason = 'fractional'
+         endif
+         if (rtdb_get(rtdb, 'dft:fon', mt_log, 1, flag)) then
+            if (flag) reason = 'fractional'
+         endif
+         if (rtdb_get(rtdb, 'dft:smear_sigma', mt_dbl, 1,
+     $        sigma)) then
+            if (sigma .gt. 0.0d0) reason = 'fractional'
+         endif
+         if (reason .ne. ' ') then
+            reason = 'NWChem leaves the response of fractional '//
+     $           'occupations (smearing) out of it'
+            return
+         endif
+         if (rtdb_get(rtdb, 'dft:test_sic', mt_int, 1, ival)) then
+            if (ival .ne. 0) then
+               reason = 'NWChem has no terms for the '//
+     $              'self-interaction correction in it'
+               return
+            endif
+         endif
+         if (rtdb_get(rtdb, 'dft:lcdft', mt_log, 1, flag)) then
+            if (flag) then
+               reason = 'NWChem has no terms for constrained DFT in it'
+               return
+            endif
+         endif
+         if (rtdb_get(rtdb, 'dft:lb94', mt_log, 1, flag)) then
+            if (flag) reason = 'corrected'
+         endif
+         if (rtdb_get(rtdb, 'dft:cs00', mt_log, 1, flag)) then
+            if (flag) reason = 'corrected'
+         endif
+         if (reason .ne. ' ') then
+            reason = 'NWChem has none for an asymptotically '//
+     $           'corrected potential (LB94 or CS00)'
+            return
+         endif
+         if (rtdb_get(rtdb, 'dft:efield', mt_log, 1, flag)) then
+            if (flag) then
+               reason = 'NWChem has no terms for an electric field '//
+     $              'in it'
+               return
+            endif
+         endif
+         if (rtdb_get(rtdb, 'dft:frozemb', mt_log, 1, flag)) then
+            if (flag) then
+               reason = 'NWChem has no terms for frozen density '//
+     $              'embedding in it'
+               return
+            endif
+         endif
+         call nwchemc_no_xc_second_derivs(rtdb, reason)
+         if (reason .ne. ' ') return
+      endif
+
+      if (.not. hess_check(rtdb)) then
+         reason = 'NWChem has none for relativistic all-electron '//
+     $        'methods, restricted open-shell DFT, a charge density '//
+     $        'fit, MP2 terms or COSMO, and this input uses one of '//
+     $        'them'
+      endif
+      return
+      end
+
+C     A term of the functional counts as one without second derivatives
+C     until its number is in these lists. NWChem ends the process for most
+C     of the others, such as optx, ft97, op and sogga. For the correlation
+C     of cvpbe09 it returns a Hessian that is wrong by 0.02 Hartree/Bohr**2
+C     for water. A term joins a list when its Hessian agrees with
+C     differences of gradients.
+      subroutine nwchemc_no_xc_second_derivs(rtdb, reason)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+#include "util.fh"
+#include "inp.fh"
+#include "cdft.fh"
+      integer rtdb
+      character*(*) reason
+      integer i, j, nx, nc, ival
+      parameter (nx = 29, nc = 27)
+      integer has_x(nx), has_c(nc)
+      double precision eps
+      parameter (eps = 1.0d-10)
+      logical found, flag, polarized
+      logical xc_getxcfac, xc_got2nd, xc_chktau
+      external xc_getxcfac, xc_got2nd, xc_chktau
+      data has_x /1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+     $     17, 19, 20, 22, 26, 27, 30, 31, 39, 46, 47, 60, 61, 75/
+      data has_c /1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+     $     16, 17, 18, 19, 20, 21, 23, 26, 28, 41, 46, 75/
+
+      reason = ' '
+C     Without a functional in the input NWChem uses the local density.
+      if (.not. xc_getxcfac(rtdb)) return
+C     xc_chktau also reads this one, and it may be left from the
+C     calculation before.
+      if (.not. rtdb_get(rtdb, 'dft:xdm', mt_int, 1, lxdm)) lxdm = 0
+      if (xc_chktau()) then
+         reason = 'NWChem has none for meta-GGA functionals'
+         return
+      endif
+      if (rtdb_get(rtdb, 'dft:cam_exch', mt_log, 1, flag)) then
+         if (flag) then
+            reason = 'NWChem has none for range-separated functionals'
+            return
+         endif
+      endif
+C     The nwxc module gets every derivative by automatic differentiation
+C     and does not fill the factors below.
+      if (util_module_avail('nwxc')) then
+         call nwxc_getvals('nwxc_is_on', flag)
+         if (flag) return
+      endif
+      if (rtdb_get(rtdb, 'dft:libxcon', mt_log, 1, flag)) then
+         if (flag) then
+            if (.not. xc_got2nd()) reason = 'NWChem has no second '//
+     $           'derivatives for this Libxc functional'
+            return
+         endif
+      endif
+C     With both spins alike these terms are right. With an open shell the
+C     Hessian of water or NH2 misses the differences of its gradients by
+C     0.02 to 0.05 (perdew91, also in b3pw91 and acm, and ssb-d) and by
+C     0.0007 to 0.005 (vwn_3) Hartree/Bohr**2.
+      polarized = .false.
+      if (rtdb_get(rtdb, 'dft:mult', mt_int, 1, ival))
+     $     polarized = ival .ne. 1
+      if (rtdb_get(rtdb, 'dft:ipol', mt_int, 1, ival))
+     $     polarized = polarized .or. ival .eq. 2
+      do i = 1, numfunc
+         if (abs(xfac(i)) .gt. eps) then
+            found = .false.
+            do j = 1, nx
+               if (has_x(j) .eq. i) found = .true.
+            enddo
+            if (.not. found) then
+               call nwchemc_name_xc_term('x', i, reason)
+               return
+            endif
+         endif
+         if (abs(cfac(i)) .gt. eps) then
+            found = .false.
+            do j = 1, nc
+               if (has_c(j) .eq. i) found = .true.
+            enddo
+            if (.not. found) then
+               call nwchemc_name_xc_term('c', i, reason)
+               return
+            endif
+            if (polarized .and. i .eq. 5) reason = 'PERDEW91'
+            if (polarized .and. i .eq. 10) reason = 'VWN_3'
+            if (polarized .and. i .eq. 46) reason = 'SSB-D'
+            if (reason .ne. ' ') then
+               reason = 'NWChem has wrong second derivatives for an '//
+     $              'open shell with the '//
+     $              reason(1:inp_strlen(reason))//' functional'
+               return
+            endif
+         endif
+      enddo
+      return
+      end
+
+C     The names that NWChem has for the terms are not in the database
+C     before the first energy.
+      subroutine nwchemc_name_xc_term(kind, term, reason)
+      implicit none
+#include "inp.fh"
+      character*(*) kind, reason
+      integer term
+      integer i, n
+      parameter (n = 17)
+      character*1 terms(n)
+      character*8 names(n)
+      character*4 key
+      data terms /'x', 'x', 'c', 'c', 'c', 'c', 'x', 'x',
+     $     'x', 'x', 'x', 'x', 'x', 'x', 'x', 'x', 'c'/
+      integer numbers(n)
+      data numbers /16, 25, 22, 24, 36, 37, 45, 52, 53, 54, 55, 56, 70,
+     $     72, 82, 87, 64/
+      data names /'OPTX', 'FT97', 'OPTC', 'FT97', 'OP', 'OP', 'N12',
+     $     'SOGGA', 'SOGGA11', 'SOGGA11X', 'B86b', 'PW86', 'LB94',
+     $     'NCAP', 'N12-SX', 'NCAPR', 'CVPBE09'/
+
+      do i = 1, n
+         if (terms(i) .eq. kind .and. numbers(i) .eq. term) then
+            reason = 'NWChem has no second derivatives for the '//
+     $           names(i)(1:inp_strlen(names(i)))//' functional'
+            return
+         endif
+      enddo
+      write(key, '(i0)') term
+      reason = 'NWChem has no second derivatives for the term '//
+     $     kind//'fac('//key(1:inp_strlen(key))//') of the functional'
       return
       end
 
@@ -1279,7 +1552,7 @@ C        atomic guess before reporting failure.
      $     brillouin_has_options, brillouin_zone_name,
      $     brillouin_monkhorst_pack, brillouin_max_kpoints_print,
      $     brillouin_kvector_count, brillouin_kvectors,
-     $     energy_h, hessian_h_bohr2, errmsg, ok)
+     $     analytic_only, energy_h, hessian_h_bohr2, errmsg, ok)
       implicit none
 #include "mafdecls.fh"
 #include "global.fh"
@@ -1289,6 +1562,7 @@ C        atomic guess before reporting failure.
 #include "inp.fh"
       integer rtdb, n_atoms, charge, mult, ok
       integer has_cell
+      integer analytic_only
       integer psp_count
       integer set_string_count
       integer typed_set_count
@@ -1329,6 +1603,7 @@ C        atomic guess before reporting failure.
       logical status
       double precision hval
       character*255 filehess
+      character*255 reason
       external task_energy, task_hessian, util_file_name
       logical task_energy, task_hessian
       external nwchemc_run_task
@@ -1390,6 +1665,14 @@ C        atomic guess before reporting failure.
       status = rtdb_cput(rtdb, 'task:operation', 1, 'energy')
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
+      if (analytic_only .ne. 0) then
+         call nwchemc_no_analytic_hessian(rtdb, reason)
+         if (reason .ne. ' ') then
+            errmsg = 'no analytic Hessian: '//reason
+            return
+         endif
+      endif
+
 C     Differences of gradients leave the energy of the last displaced
 C     geometry behind, so the energy comes from a run of its own.
       if (.not. nwchemc_run_task(rtdb, task_energy)) then
@@ -1403,10 +1686,18 @@ C     geometry behind, so the energy comes from a run of its own.
          errmsg = 'rtdb_get task/postscf energy failed'
          return
       endif
-      call nwchemc_choose_hessian(rtdb, status)
-      if (.not. status) then
-         errmsg = 'rtdb_put task:numerical failed'
-         return
+      if (analytic_only .ne. 0) then
+         call nwchemc_no_analytic_hessian(rtdb, reason)
+         if (reason .ne. ' ') then
+            errmsg = 'no analytic Hessian: '//reason
+            return
+         endif
+      else
+         call nwchemc_choose_hessian(rtdb, status)
+         if (.not. status) then
+            errmsg = 'rtdb_put task:numerical failed'
+            return
+         endif
       endif
       status = rtdb_cput(rtdb, 'task:operation', 1, 'hessian')
       if (.not. nwchemc_run_task(rtdb, task_hessian)) then
@@ -2117,6 +2408,29 @@ C     own.
       return
       end
 
+C     NWChem keeps the functional of its last DFT calculation in memory,
+C     and its response equations take a calculation for DFT when they find
+C     one there. Without this a Hartree-Fock Hessian after a DFT
+C     calculation ends the process or starts from the DFT orbitals.
+      subroutine nwchemc_forget_functional()
+      implicit none
+#include "cdft.fh"
+#include "util.fh"
+      integer i
+
+      do i = 1, numfunc
+         xfac(i) = 0.0d0
+         cfac(i) = 0.0d0
+         xfac_fde(i) = 0.0d0
+         cfac_fde(i) = 0.0d0
+      enddo
+      lb94 = .false.
+      cs00 = .false.
+      libxcon = .false.
+      if (util_module_avail('nwxc')) call nwxc_init()
+      return
+      end
+
 C     Orbital files of the SCF that a theory runs. Files that the input
 C     names stay. Otherwise the first run writes the orbital file of the
 C     permanent directory, and it starts from the file that it writes
@@ -2197,11 +2511,14 @@ C     every later run from the file that the run before it wrote.
       double precision chg
       character*255 tddft_fn
       character*32 tce_model_existing
-      external util_file_name
+      logical nwchemc_runs_dft
+      external util_file_name, nwchemc_runs_dft
 
       ok = .true.
 C     New method/config: drop cached geometry handle.
       call nwchemc_reset_geom_hold(rtdb)
+      if (.not. nwchemc_runs_dft(theory_name))
+     $   call nwchemc_forget_functional()
       chg = dble(charge)
       call nwchemc_forget_convergence(rtdb, chg, mult)
       call nwchemc_rtdb_put_dbl(rtdb, 'charge', chg, status)
