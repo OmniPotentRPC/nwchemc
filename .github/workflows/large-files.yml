@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 
+# Every other run gets a group of its own: in a shared group, GitHub drops a
+# waiting run for a newer one even without cancel-in-progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   audit:
     runs-on: ubuntu-latest
