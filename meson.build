@@ -1543,6 +1543,26 @@ if get_option('with_tests')
       is_parallel: false,
       timeout: 600,
     )
+    nwchem_functional_test = executable(
+      'test_nwchem_functional',
+      'tests/test_nwchem_functional.c',
+      include_directories: [inc] + nwchemc_params_includes,
+      dependencies: [math_dep, cmocka_dep, nwchemc_dep] + nwchemc_params_deps,
+      c_args: common_c_args + [
+        '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
+        '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
+      ],
+    )
+    test(
+      'nwchem-functional',
+      nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_functional_test,
+      args: nwchem_test_mpi_ranks > 1
+        ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_functional_test]
+        : [],
+      env: nwchem_test_mpi_env,
+      is_parallel: false,
+      timeout: 600,
+    )
     nwchem_pseudopotential_rtdb_test = executable(
       'test_nwchem_pseudopotential_rtdb',
       [

@@ -2036,69 +2036,55 @@ C     See nwchem_legacy_hessian for the order.
       return
       end
 
-      subroutine nwchemc_apply_named_dft_xc(rtdb, scf_type, ok)
+C     Hand the functional to NWChem's own reader of an "xc" line, as it
+C     stands for a name such as b3lyp or a sum such as xpbe96 cpbe96.
+C     NWChem has no name for a few usual sums, and it ends the process at
+C     an unknown one: check_functional in nwchemc.c refuses those before.
+      subroutine nwchemc_apply_dft_xc(rtdb, functional, ok)
       implicit none
-#include "mafdecls.fh"
-#include "rtdb.fh"
 #include "inp.fh"
-#include "xc.fh"
       integer rtdb
-      character*64 scf_type
+      character*64 functional
       logical ok
-      logical status
-      logical lcfac(numfunc), nlcfac(numfunc)
-      logical lxfac(numfunc), nlxfac(numfunc)
-      logical xccomb(numfunc)
-      logical lval
-      double precision cfac(numfunc), xfac(numfunc)
-      character*64 xc_spec
+      character*64 terms
+      character*1 newline
       integer i
+      external nw_inp_from_character
+      logical nw_inp_from_character
 
-      ok = .true.
-      if (.not. inp_compare(.false., scf_type, 'pbe0')) return
-      call xc_setcamparam(rtdb, .false., .false., 0.0d0, 0.0d0,
-     $   0.0d0)
-      do i = 1, numfunc
-         lcfac(i) = .false.
-         nlcfac(i) = .false.
-         lxfac(i) = .false.
-         nlxfac(i) = .false.
-         xccomb(i) = .false.
-         cfac(i) = 0.0d0
-         xfac(i) = 0.0d0
+      terms = functional
+      do i = 1, len(terms)
+         if (terms(i:i) .eq. ',') terms(i:i) = ' '
       enddo
-      xccomb(10) = .true.
-      xfac(1) = 0.25d0
-      lxfac(1) = .true.
-      nlxfac(1) = .true.
-      lxfac(7) = .true.
-      nlxfac(7) = .true.
-      xfac(7) = 0.75d0
-      lcfac(12) = .false.
-      nlcfac(12) = .true.
-      cfac(12) = 1.0d0
-      lcfac(6) = .true.
-      cfac(6) = 1.0d0
-      xc_spec = 'pbe0'
-      status = rtdb_cput(rtdb, 'dft:xc_spec', 1, xc_spec)
-      ok = ok .and. status
-      status = rtdb_put(rtdb, 'dft:lcfac', mt_log, numfunc, lcfac)
-      ok = ok .and. status
-      status = rtdb_put(rtdb, 'dft:nlcfac', mt_log, numfunc, nlcfac)
-      ok = ok .and. status
-      status = rtdb_put(rtdb, 'dft:lxfac', mt_log, numfunc, lxfac)
-      ok = ok .and. status
-      status = rtdb_put(rtdb, 'dft:nlxfac', mt_log, numfunc, nlxfac)
-      ok = ok .and. status
-      status = rtdb_put(rtdb, 'dft:xccomb', mt_log, numfunc, xccomb)
-      ok = ok .and. status
-      status = rtdb_put(rtdb, 'dft:cfac', mt_dbl, numfunc, cfac)
-      ok = ok .and. status
-      status = rtdb_put(rtdb, 'dft:xfac', mt_dbl, numfunc, xfac)
-      ok = ok .and. status
-      lval = .false.
-      status = rtdb_put(rtdb, 'dft:libxcon', mt_log, 1, lval)
-      ok = ok .and. status
+      if (inp_compare(.false., terms, 'blyp')) then
+         terms = 'becke88 lyp'
+      elseif (inp_compare(.false., terms, 'bp86')) then
+         terms = 'becke88 perdew86'
+      elseif (inp_compare(.false., terms, 'lda')) then
+         terms = 'slater vwn_5'
+      elseif (inp_compare(.false., terms, 'pbe')) then
+         terms = 'xpbe96 cpbe96'
+      endif
+      newline = char(10)
+      ok = nw_inp_from_character(rtdb, 'dft'//newline//'  xc '//
+     $     terms(1:inp_strlen(terms))//newline//'end')
+      return
+      end
+
+C     The words of scfType that name a kind of orbitals and no functional.
+      logical function nwchemc_names_orbitals(word)
+      implicit none
+#include "inp.fh"
+      character*64 word
+      character*4 kinds(6)
+      integer i
+      data kinds /'rhf', 'uhf', 'rohf', 'rks', 'uks', 'roks'/
+
+      nwchemc_names_orbitals = inp_strlen(word) .eq. 0
+      do i = 1, 6
+         if (inp_compare(.false., word, kinds(i)))
+     $      nwchemc_names_orbitals = .true.
+      enddo
       return
       end
 
@@ -2186,6 +2172,8 @@ C     every later run from the file that the run before it wrote.
       character*64 scf_type
       double precision dft_smear_sigma
       double precision scf_thresh, scf_tol2e
+      logical nwchemc_names_orbitals
+      external nwchemc_names_orbitals
       double precision gmax_tol, grms_tol, xmax_tol, xrms_tol
       logical ok
       logical status, lval
@@ -2266,14 +2254,8 @@ C     New method/config: drop cached geometry handle.
       if (theory_name(1:3) .eq. 'dft' .or.
      $    theory_name(1:5) .eq. 'tddft' .or.
      $    theory_name(1:5) .eq. 'sodft') then
-C        scfType is RHF/UHF/ROHF wavefunction, not XC. Only promote named XC
-C        functionals (e.g. pbe0); leave inputBlocks XC (e.g. b3lyp) intact.
-         if (.not. (inp_compare(.false., scf_type, 'rhf') .or.
-     $        inp_compare(.false., scf_type, 'uhf') .or.
-     $        inp_compare(.false., scf_type, 'rohf'))) then
-            status = rtdb_cput(rtdb, 'dft:xc', 1, scf_type)
-            ok = ok .and. status
-            call nwchemc_apply_named_dft_xc(rtdb, scf_type, status)
+         if (.not. nwchemc_names_orbitals(scf_type)) then
+            call nwchemc_apply_dft_xc(rtdb, scf_type, status)
             ok = ok .and. status
          endif
          call nwchemc_rtdb_put_int(rtdb, 'dft:mult', mult, status)
