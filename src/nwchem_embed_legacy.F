@@ -2364,6 +2364,14 @@ c        TDDFT SP forces: persist CI vectors + util paths + grad root.
             ok = ok .and. status
          endif
       else
+C        The SCF module reads the number of open shells and not the
+C        multiplicity. A singlet is also what a caller gets who names no
+C        multiplicity, so it leaves the nopen of the input in place.
+         if (mult .gt. 1) then
+            nopen = mult - 1
+            call nwchemc_rtdb_put_int(rtdb, 'scf:nopen', nopen, status)
+            ok = ok .and. status
+         endif
          status = rtdb_cput(rtdb, 'scf:type', 1, scf_type)
          ok = ok .and. status
 c        Post-SCF theories (ccsd/mp2/tce/...) need HF reference scftype too.
@@ -3094,6 +3102,9 @@ C     Live geometry handle in RTDB (no COMMON; GCC16 rejects COMMON+SAVE).
          errmsg = 'geometry allocation failed'
          return
       endif
+C     A new setup: the SCF module leaves the open shells of the run before
+C     in the database, and the input of this one comes later.
+      status = rtdb_delete(rtdb, 'scf:nopen')
       if (.not. geom_create(geom, 'geometry')) then
          errmsg = 'geom_create failed'
          deallocate(coords, charge, mass, tags)
