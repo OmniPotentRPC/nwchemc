@@ -12,16 +12,16 @@ stanzas for NWChem input blocks.
 |-------+-------------|
 | ~basis~ | Basis name passed to the embed bridge, for example ~sto-3g~ or ~def2-svp~. |
 | ~theory~ | Main task family, for example ~scf~ or ~dft~. Any NWChem task name is passed on as written. |
-| ~scfType~ | SCF type (~rhf~, ~uhf~, ~rohf~), or for DFT the terms of NWChem's ~xc~ line, such as ~b3lyp~ or ~xpbe96 cpbe96~, or one of ~blyp~, ~bp86~, ~lda~ and ~pbe~. Another name is refused. |
+| ~scfType~ | SCF type (~rhf~, ~uhf~, ~rohf~), or for DFT the terms of NWChem's ~xc~ line, such as ~b3lyp~ or ~xpbe96 cpbe96~, or one of ~blyp~, ~bp86~, ~lda~ and ~pbe~. Another name is refused. ~rhf~ is the default and asks for nothing: see [[#spin-state][Spin State]]. |
 | ~charge~ | Molecular charge. |
-| ~multiplicity~ | Spin multiplicity, with values below one normalized to singlet for the embed call. With Hartree-Fock a value above one sets the number of open shells, also over ~nopen~ of an ~scf~ stanza or an input block. |
+| ~multiplicity~ | Spin multiplicity, with values below one normalized to singlet for the embed call. With Hartree-Fock a value above one sets the number of open shells, also over ~nopen~ of an ~scf~ stanza or an input block. With ~pspw~, ~band~ and ~paw~ a value above one sets their multiplicity and separate orbitals for the two spins, also over ~mult~ and ~dft~ of an ~nwpw~ stanza or an input block. |
 | ~task~ | User task label, normally ~gradient~ for the current ABI call. |
 | ~title~ | Optional NWChem title/start prefix. |
 | ~memoryMb~ | Memory request in MiB; zero keeps the NWChem/runtime default. |
 | ~enginePath~ | Path of the ~nwchemc~ library that answers the call. Links and other spellings of the path are accepted; the path of another library is refused. |
 | ~nwchemRoot~ | Optional runtime root hint exported as ~NWCHEM_TOP~. |
 | ~scratchDir~ | Optional scratch directory exported as ~NWCHEM_SCRATCH_DIR~. |
-| ~permanentDir~ | Optional permanent directory exported as ~NWCHEM_PERMANENT_DIR~. NWChem writes its orbital files there and starts from them, so give each system a directory of its own. |
+| ~permanentDir~ | Optional permanent directory exported as ~NWCHEM_PERMANENT_DIR~. NWChem writes its orbital files there and starts from them while the electronic state stays the same, so give each system a directory of its own. |
 | ~inputStanzas~ | Structured NWChem input blocks. |
 | ~inputBlocks~ | Raw NWChem input text applied after structured stanzas. |
 
@@ -79,7 +79,7 @@ has a direct RTDB/API path.
 1. ~nwchemc_params_extract_direct_dft~ reads ~xc~, ~direct~, smearing, and ~iterations~
    (RTDB ~dft:iterations~ on embed; omitted from embed render text).
    ~nwchemc_params_extract_direct_dft_extended~ promotes convergence
-   (~dft:e_conv~/~d_conv~/~g_conv~), ~odft~ (~dft:ipol=2~), DIIS (~dft:diis~/~nfock~),
+   (~dft:e_conv~/~d_conv~/~g_conv~), ~odft~ (~dft:ipol=2~, ~dft:scftype=UHF~), DIIS (~dft:diis~/~nfock~),
    level shift (~dft:rlshift~), and DFT vectors (~dft:input/output vectors~).
    ~NWChemDftStanza.grid~ is typed but remains text-emitted on full and embed
    (no stable multi-token RTDB key). Prefer ~NWChemDftGridSpec~ (~gridSpec~) for
@@ -328,17 +328,28 @@ The special ~exchange_correlation new ...~ grammar remains represented with
 | ~grid~ | ~grid <token>~ (legacy Text) | Prefer ~gridSpec~; text on full and embed |
 | ~gridSpec.quality~ / ~radial~ / ~angular~ | ~grid <preset> [radial] [angular]~ | Typed logical grid (not directives); text on embed (no multi-token RTDB) |
 | ~energyConv~ / ~densityConv~ / ~gradientConv~ | ~convergence energy/density/gradient~ | RTDB ~dft:e_conv~ / ~d_conv~ / ~g_conv~; omitted from embed render |
-| ~odft~ | ~odft~ | ~dft:ipol=2~; omitted from embed render |
+| ~odft~ | ~odft~ | ~dft:ipol=2~, ~dft:scftype=UHF~; omitted from embed render |
 | ~diis~ / ~nfock~ / ~levelShift~ | convergence DIIS / lshift lines | ~dft:diis~ / ~nfock~ / ~rlshift~; omitted from embed render |
 | ~vectorsInput~ / ~vectorsOutput~ | ~vectors input/output <path>~ | ~dft:input vectors~ / ~dft:output vectors~; omitted from embed render |
 | ~directives~ | Residual unmodeled DFT cards only | True escape hatch (not gridSpec / convergence / odft / diis) |
 
 ~vectorsInput~ names the start of the first run of a configuration: an orbital
 file, or ~atomic~ for the superposed densities of the atoms. Without it, that
-run starts from the orbital file in ~permanentDir~ if there is one, and else
-from the atoms. Each later run of the configuration starts from the orbitals of
-the run before it. The same holds for ~vectors input~ in an input block and for
-the SCF stanza. A gradient that fails is repeated once from the atoms.
+run starts from the orbital file in ~permanentDir~ if the file holds the same
+electronic state, and else from the atoms. Each later run of the configuration
+starts from the orbitals of the run before it, until the molecule, the charge or
+the multiplicity changes: that run starts like the first one. The same holds for
+~vectors input~ in an input block and for the SCF stanza. A gradient that fails
+is repeated once from the atoms.
+
+The electronic state is the number of electrons, the number of open shells, and
+whether the two spins share their orbitals. From the orbitals of another state
+NWChem can converge to another solution, with a higher or a lower energy, so the
+result would depend on the calculations before it.
+
+A file named by ~vectorsInput~ is used as it is. This is a way to a UHF singlet
+with broken spin symmetry, such as that of O_{2}, which the start from the atoms
+does not find: name the orbital file of the triplet.
 
 Fermi smearing and related occupancy controls can also be expressed with
 ~NWChemSetDirective~, for example RTDB keys under ~dft:*~, or with explicit DFT
@@ -375,6 +386,31 @@ handler names derived from the local NWChem source tree.
 | ~convergence.mode~ | ~convergence tight\|loose\|default\|energy\|density\|gradient~ | Typed logical card; text on embed (no single RTDB mode key) |
 | ~semidirect.enabled~ / ~filesize~ / ~memsize~ | ~semidirect [filesize n] [memsize m]~ | Sizes → RTDB ~int2e:filesize~ / ~memsize~ (omit size tokens on embed). ~enabled~ alone (no sizes) emits ~semidirect~ on full and embed (no RTDB for the keyword). ~disabled~ is a no-op. |
 | ~directives~ | Residual unmodeled SCF cards only | True escape hatch (not convergence/semidirect/primary knobs) |
+
+* Spin State
+:PROPERTIES:
+:CUSTOM_ID: spin-state
+:END:
+The kind of Hartree-Fock wavefunction can be named by ~scfType~, by
+~wavefunctionType~ of an ~scf~ stanza, and by a line such as ~uhf~ of an input
+block. A name in any of them is used, also by the methods that start from
+Hartree-Fock. Two that differ are an error. The exception is ~rhf~ in ~scfType~:
+it is also the default, so it asks for nothing. RHF with open shells is ROHF.
+
+What NWChem 7.3.1 computes for open shells:
+
+| Theory | Open shells |
+|--------+-------------|
+| ~scf~ | ROHF, UHF |
+| ~dft~, ~sodft~ | Yes; ~rodft~ in an input block selects shared orbitals |
+| ~mp2~, ~semi_dir_mp2~ | From UHF only |
+| ~rimp2~ | From ROHF and UHF |
+| ~direct_mp2~ | No: a closed shell from RHF only |
+| ~ccsd~, ~ccsd(t)~ | No: closed shells only |
+| ~pspw~, ~band~, ~paw~ | Yes |
+
+NWChem refuses the other cases, and the call returns its message. The ~tce~
+module has open-shell coupled cluster.
 
 * CCSD Controls
 ~NWChemCcsdStanza~ covers classic molecular CCSD scalar controls from

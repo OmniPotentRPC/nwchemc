@@ -291,6 +291,8 @@ class CMakeRealNWChemContractTest(unittest.TestCase):
                 "tests/test_nwchem_start_vectors.c",
                 "nwchem-multiplicity",
                 "tests/test_nwchem_multiplicity.c",
+                "nwchem-spin-state",
+                "tests/test_nwchem_spin_state.c",
                 "nwchem-rgpot-smoke",
                 "tests/test_nwchem_rgpot_smoke.c",
                 "nwchem-derivatives",

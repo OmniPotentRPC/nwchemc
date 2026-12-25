@@ -2305,6 +2305,7 @@ C     See nwchem_legacy_hessian for the order.
       character*256 set_values(*)
       character*(*) errmsg
       logical ok
+      character*32 kind
       integer i, l_key, l_value, maxsets
       parameter (maxsets = 256)
 
@@ -2319,6 +2320,17 @@ C     See nwchem_legacy_hessian for the order.
          if (l_key .le. 0 .or. l_value .le. 0) then
             errmsg = 'empty direct set string'
             return
+         endif
+C        The input block, the scf stanza and scfType can each name it.
+         if (set_keys(i) .eq. 'scf:scftype') then
+            if (rtdb_cget(rtdb, 'scf:scftype', 1, kind)) then
+               if (.not. inp_compare(.false., kind, set_values(i))) then
+                  errmsg = 'the parameters ask for two wavefunction '//
+     $                 'types: '//kind(1:inp_strlen(kind))//' and '//
+     $                 set_values(i)(1:l_value)
+                  return
+               endif
+            endif
          endif
          if (.not. rtdb_cput(rtdb, set_keys(i)(1:l_key), 1,
      $      set_values(i)(1:l_value))) then
@@ -2429,23 +2441,27 @@ C     every later run from the file that the run before it wrote.
       logical ok, nwchemc_runs_dft
       external nwchemc_runs_dft
 
-      call nwchemc_module_vectors(rtdb, 'scf', ok)
+      call nwchemc_module_vectors(rtdb, 'scf', theory_name, ok)
       if (.not. ok) return
       if (nwchemc_runs_dft(theory_name))
-     $   call nwchemc_module_vectors(rtdb, 'dft', ok)
+     $   call nwchemc_module_vectors(rtdb, 'dft', theory_name, ok)
       return
       end
 
-      subroutine nwchemc_module_vectors(rtdb, module, ok)
+C     A run starts from its own orbital file if a run of the same electronic
+C     state left one there, and else from the atoms.
+      subroutine nwchemc_module_vectors(rtdb, module, theory_name, ok)
       implicit none
 #include "mafdecls.fh"
 #include "rtdb.fh"
 #include "inp.fh"
       integer rtdb
       character*3 module
+      character*64 theory_name
       logical ok
       character*255 movecs, start
-      logical have_movecs
+      logical nwchemc_holds_state
+      external nwchemc_holds_state
       integer i
       external util_file_name, util_file_name_resolve
 
@@ -2462,9 +2478,182 @@ C     every later run from the file that the run before it wrote.
       call util_file_name_resolve(movecs, .false.)
       i = inp_strlen(movecs)
       movecs(i+1:) = ' '
-      inquire(file=movecs, exist=have_movecs)
-      if (.not. have_movecs) movecs = 'atomic'
+      if (.not. nwchemc_holds_state(rtdb, module, theory_name,
+     $     movecs)) movecs = 'atomic'
       ok = rtdb_cput(rtdb, module//':input vectors', 1, movecs)
+      return
+      end
+
+C     Whether an orbital file holds the charge, the spin and the kind of
+C     orbitals of the calculation in the database. NWChem starts from any
+C     orbitals of the right size, and from those of another state it can
+C     converge to another solution.
+      logical function nwchemc_holds_state(rtdb, module, theory_name,
+     $     movecs)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+#include "inp.fh"
+      integer rtdb
+      character*3 module
+      character*64 theory_name
+      character*(*) movecs
+      character*32 kind
+      integer geom, basis, sets, file_sets, nopen, ival
+      double precision charge, nuclear, electrons, open_shells
+      logical status, flag, free_spin
+      logical geom_create, geom_destroy, geom_rtdb_load, geom_nuc_charge
+      logical bas_create, bas_destroy, bas_rtdb_load
+      external geom_create, geom_destroy, geom_rtdb_load
+      external geom_nuc_charge, bas_create, bas_destroy, bas_rtdb_load
+
+      nwchemc_holds_state = .false.
+      call nwchemc_read_state(movecs, file_sets, electrons, open_shells)
+
+      nopen = 0
+      sets = 1
+      free_spin = .false.
+      if (module .eq. 'scf') then
+         status = rtdb_get(rtdb, 'scf:nopen', mt_int, 1, nopen)
+         if (rtdb_cget(rtdb, 'scf:scftype', 1, kind)) then
+            if (inp_compare(.false., kind, 'uhf')) sets = 2
+         endif
+      else if (theory_name(1:5) .eq. 'sodft') then
+         sets = 0
+         free_spin = .true.
+      else
+         status = rtdb_get(rtdb, 'dft:nopen', mt_int, 1, nopen)
+         if (nopen .gt. 0) sets = 2
+         if (rtdb_get(rtdb, 'dft:ipol', mt_int, 1, ival))
+     $        sets = max(sets, ival)
+         if (rtdb_get(rtdb, 'dft:rodft', mt_log, 1, flag)) then
+            if (flag) sets = 1
+         endif
+C        A smeared or fractional occupation does not keep the spin.
+         if (rtdb_get(rtdb, 'dft:spinset', mt_log, 1, flag))
+     $        free_spin = .not. flag
+         if (rtdb_get(rtdb, 'dft:fon', mt_log, 1, flag))
+     $        free_spin = free_spin .or. flag
+      endif
+      if (file_sets .ne. sets) return
+      if (.not. free_spin .and.
+     $    abs(open_shells - dble(nopen)) .gt. 0.01d0) return
+
+      if (.not. rtdb_get(rtdb, 'charge', mt_dbl, 1, charge))
+     $     charge = 0.0d0
+C     The basis takes the electrons of its effective core potentials off
+C     the nuclei of the geometry.
+      if (.not. geom_create(geom, 'geometry')) return
+      if (geom_rtdb_load(rtdb, geom, 'geometry')) then
+         if (bas_create(basis, 'ao basis')) then
+            if (bas_rtdb_load(rtdb, geom, basis, 'ao basis')) then
+               if (geom_nuc_charge(geom, nuclear)) nwchemc_holds_state =
+     $              abs(nuclear - charge - electrons) .lt. 0.01d0
+            endif
+            status = bas_destroy(basis)
+         endif
+      endif
+      status = geom_destroy(geom)
+      return
+      end
+
+C     The state in an orbital file that movecs_write of NWChem wrote: the
+C     number of orbital sets, 1 for shared and 2 for separate orbitals of
+C     the two spins, and the electrons and open shells from the
+C     occupations. A spin-orbit file has no number of sets, and gives 0.
+C     The answer for a missing file and for another format is -1.
+      subroutine nwchemc_read_state(movecs, sets, electrons,
+     $     open_shells)
+      implicit none
+#include "mafdecls.fh"
+#include "global.fh"
+      character*(*) movecs
+      integer sets
+      double precision electrons, open_shells
+      double precision answer(3), total(2)
+      double precision, allocatable :: occ(:)
+      character*20 module
+      integer u, ios, nbf, nmo(2), i, j
+
+      answer(1) = -1.0d0
+      answer(2) = 0.0d0
+      answer(3) = 0.0d0
+      if (ga_nodeid() .ne. 0) goto 20
+      open(newunit=u, file=movecs, form='unformatted', status='old',
+     $     action='read', iostat=ios)
+      if (ios .ne. 0) goto 20
+      read(u, iostat=ios)
+      if (ios .eq. 0) read(u, iostat=ios) module
+      do i = 1, 4
+         if (ios .eq. 0) read(u, iostat=ios)
+      enddo
+      sets = 0
+      if (ios .eq. 0 .and. module .ne. 'sodft') then
+         read(u, iostat=ios) sets
+         if (sets .lt. 1 .or. sets .gt. 2) ios = 1
+      endif
+      if (ios .eq. 0) read(u, iostat=ios) nbf
+      if (ios .ne. 0) goto 10
+      if (nbf .lt. 1) goto 10
+      if (sets .gt. 0) read(u, iostat=ios) (nmo(i), i = 1, sets)
+      if (ios .ne. 0) goto 10
+      allocate(occ(nbf), stat=ios)
+      if (ios .ne. 0) goto 10
+      total(1) = 0.0d0
+      total(2) = 0.0d0
+      do i = 1, max(1, sets)
+         read(u, iostat=ios) (occ(j), j = 1, nbf)
+         if (ios .ne. 0) goto 10
+         total(i) = sum(occ)
+         if (i .lt. sets) then
+            do j = 1, nmo(i) + 1
+               read(u, iostat=ios)
+               if (ios .ne. 0) goto 10
+            enddo
+         endif
+      enddo
+      answer(1) = dble(sets)
+      answer(2) = total(1) + total(2)
+      if (sets .eq. 2) then
+         answer(3) = total(1) - total(2)
+      else
+         answer(3) = dble(count(abs(occ - 1.0d0) .lt. 0.01d0))
+      endif
+ 10   close(u)
+ 20   call ga_brdcst(7301, answer, 3 * ma_sizeof(mt_dbl, 1, mt_byte), 0)
+      sets = nint(answer(1))
+      electrons = answer(2)
+      open_shells = answer(3)
+      return
+      end
+
+C     The plane wave modules read their own multiplicity. Like the mult of
+C     their input, it also asks for orbitals of each spin. They compare the
+C     state in the orbital file with the one of the calculation themselves,
+C     and by default they change the occupations of the file to fit.
+      subroutine nwchemc_plane_wave_state(rtdb, mult, ok)
+      implicit none
+#include "mafdecls.fh"
+#include "rtdb.fh"
+      integer rtdb, mult
+      logical ok, status, flag
+      integer i, spins
+      character*4 module(3)
+      data module /'cgsd', 'band', 'cpsd'/
+
+      ok = .true.
+      if (.not. rtdb_get(rtdb, 'nwpw:adjust_skip', mt_log, 1, flag))
+     $   ok = rtdb_put(rtdb, 'nwpw:adjust_skip', mt_log, 1, .true.)
+      if (mult .le. 1) return
+      spins = 2
+      do i = 1, 3
+         call nwchemc_rtdb_put_int(rtdb, module(i)//':mult', mult,
+     $      status)
+         ok = ok .and. status
+         call nwchemc_rtdb_put_int(rtdb, module(i)//':ispin', spins,
+     $      status)
+         ok = ok .and. status
+      enddo
       return
       end
 
@@ -2499,6 +2688,7 @@ C     every later run from the file that the run before it wrote.
       double precision chg
       character*255 tddft_fn
       character*32 tce_model_existing
+      character*64 kind
       logical nwchemc_runs_dft
       external util_file_name, nwchemc_runs_dft
 
@@ -2571,8 +2761,6 @@ C     New method/config: drop cached geometry handle.
             ok = ok .and. status
          endif
       endif
-      call nwchemc_default_vectors(rtdb, theory_name, status)
-      ok = ok .and. status
       if (theory_name(1:3) .eq. 'dft' .or.
      $    theory_name(1:5) .eq. 'tddft' .or.
      $    theory_name(1:5) .eq. 'sodft') then
@@ -2671,11 +2859,21 @@ C        multiplicity, so it leaves the nopen of the input in place.
             call nwchemc_rtdb_put_int(rtdb, 'scf:nopen', nopen, status)
             ok = ok .and. status
          endif
-         status = rtdb_cput(rtdb, 'scf:type', 1, scf_type)
+C        The request of the input, or scfType, whose default is no request.
+C        Post-SCF theories (ccsd/mp2/tce/...) need HF reference scftype too.
+         if (.not. rtdb_cget(rtdb, 'scf:scftype', 1, kind)) then
+            kind = scf_type
+            status = rtdb_cput(rtdb, 'scf:scftype', 1, kind)
+            ok = ok .and. status
+         endif
+         status = rtdb_cput(rtdb, 'scf:type', 1, kind)
          ok = ok .and. status
-c        Post-SCF theories (ccsd/mp2/tce/...) need HF reference scftype too.
-         status = rtdb_cput(rtdb, 'scf:scftype', 1, scf_type)
-         ok = ok .and. status
+         if (theory_name(1:4) .eq. 'pspw' .or.
+     $       theory_name(1:4) .eq. 'band' .or.
+     $       theory_name(1:3) .eq. 'paw') then
+            call nwchemc_plane_wave_state(rtdb, mult, status)
+            ok = ok .and. status
+         endif
 c        TCE: promote/inputBlocks may set tce:model (mbpt2, lccsd, …);
 c        only default to ccsd when unset so method-specific SP/MR is kept.
          if (theory_name(1:3) .eq. 'tce') then
@@ -2724,6 +2922,8 @@ c        MCSCF active space comes from inputBlocks / typed sets, not defaults.
             endif
          endif
       endif
+      call nwchemc_default_vectors(rtdb, theory_name, status)
+      ok = ok .and. status
 C     The last step of a full setup: see nwchemc_same_setup.
       if (ok) then
          setup(1) = charge
@@ -3401,9 +3601,20 @@ C     Live geometry handle in RTDB (no COMMON; GCC16 rejects COMMON+SAVE).
          errmsg = 'geometry allocation failed'
          return
       endif
-C     A new setup: the SCF module leaves the open shells of the run before
-C     in the database, and the input of this one comes later.
+C     A new setup: NWChem leaves the spin state and the orbital file of the
+C     run before in the database, and the input of this one comes later.
       status = rtdb_delete(rtdb, 'scf:nopen')
+      status = rtdb_delete(rtdb, 'scf:scftype')
+      status = rtdb_delete(rtdb, 'dft:scftype')
+      status = rtdb_delete(rtdb, 'dft:ipol')
+      status = rtdb_delete(rtdb, 'scf:input vectors')
+      status = rtdb_delete(rtdb, 'dft:input vectors')
+      status = rtdb_delete(rtdb, 'cgsd:mult')
+      status = rtdb_delete(rtdb, 'cgsd:ispin')
+      status = rtdb_delete(rtdb, 'band:mult')
+      status = rtdb_delete(rtdb, 'band:ispin')
+      status = rtdb_delete(rtdb, 'cpsd:mult')
+      status = rtdb_delete(rtdb, 'cpsd:ispin')
       if (.not. geom_create(geom, 'geometry')) then
          errmsg = 'geom_create failed'
          deallocate(coords, charge, mass, tags)

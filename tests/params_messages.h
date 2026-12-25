@@ -27,6 +27,10 @@ struct test_params {
   double (*charges)[4];
   /* A dplot stanza with this title. */
   const char *dplot_title;
+  /* An scf stanza with this wavefunctionType. */
+  const char *wavefunction_type;
+  /* A dft stanza with odft. */
+  int odft;
 };
 
 static inline capn_text test_text_from_cstr(const char *s) {
@@ -82,7 +86,8 @@ static inline unsigned char *make_params_message(const struct test_params *p,
         capn_set_text(view.inputBlocks, 0, test_text_from_cstr(p->input_text)),
         0);
   }
-  const int n_stanzas = (p->n_charges > 0) + (p->dplot_title != NULL);
+  const int n_stanzas = (p->n_charges > 0) + (p->dplot_title != NULL) +
+                        (p->wavefunction_type != NULL) + (p->odft != 0);
   int next = 0;
   if (n_stanzas > 0)
     view.inputStanzas = new_NWChemInputStanza_list(root.seg, n_stanzas);
@@ -112,6 +117,28 @@ static inline unsigned char *make_params_message(const struct test_params *p,
     stanza.kind = NWChemInputStanza_Kind_dplot;
     stanza.dplot = new_NWChemDplotStanza(root.seg);
     write_NWChemDplotStanza(&dplot, stanza.dplot);
+    set_NWChemInputStanza(&stanza, view.inputStanzas, next++);
+  }
+  if (p->wavefunction_type) {
+    struct NWChemScfStanza scf;
+    memset(&scf, 0, sizeof(scf));
+    scf.wavefunctionType = test_text_from_cstr(p->wavefunction_type);
+    struct NWChemInputStanza stanza;
+    memset(&stanza, 0, sizeof(stanza));
+    stanza.kind = NWChemInputStanza_Kind_scf;
+    stanza.scf = new_NWChemScfStanza(root.seg);
+    write_NWChemScfStanza(&scf, stanza.scf);
+    set_NWChemInputStanza(&stanza, view.inputStanzas, next++);
+  }
+  if (p->odft) {
+    struct NWChemDftStanza dft;
+    memset(&dft, 0, sizeof(dft));
+    dft.odft = 1;
+    struct NWChemInputStanza stanza;
+    memset(&stanza, 0, sizeof(stanza));
+    stanza.kind = NWChemInputStanza_Kind_dft;
+    stanza.dft = new_NWChemDftStanza(root.seg);
+    write_NWChemDftStanza(&dft, stanza.dft);
     set_NWChemInputStanza(&stanza, view.inputStanzas, next++);
   }
   write_NWChemParams(&view, params);
