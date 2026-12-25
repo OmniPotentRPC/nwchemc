@@ -2405,6 +2405,29 @@ C     own.
       return
       end
 
+C     NWChem keeps the functional of its last DFT calculation in memory,
+C     and its response equations take a calculation for DFT when they find
+C     one there. Without this a Hartree-Fock Hessian after a DFT
+C     calculation ends the process or starts from the DFT orbitals.
+      subroutine nwchemc_forget_functional()
+      implicit none
+#include "cdft.fh"
+#include "util.fh"
+      integer i
+
+      do i = 1, numfunc
+         xfac(i) = 0.0d0
+         cfac(i) = 0.0d0
+         xfac_fde(i) = 0.0d0
+         cfac_fde(i) = 0.0d0
+      enddo
+      lb94 = .false.
+      cs00 = .false.
+      libxcon = .false.
+      if (util_module_avail('nwxc')) call nwxc_init()
+      return
+      end
+
 C     Orbital files of the SCF that a theory runs. Files that the input
 C     names stay. Otherwise the first run writes the orbital file of the
 C     permanent directory, and it starts from the file that it writes
@@ -2484,11 +2507,14 @@ C     every later run from the file that the run before it wrote.
       double precision chg
       character*255 tddft_fn
       character*32 tce_model_existing
-      external util_file_name
+      logical nwchemc_runs_dft
+      external util_file_name, nwchemc_runs_dft
 
       ok = .true.
 C     New method/config: drop cached geometry handle.
       call nwchemc_reset_geom_hold(rtdb)
+      if (.not. nwchemc_runs_dft(theory_name))
+     $   call nwchemc_forget_functional()
       chg = dble(charge)
       call nwchemc_rtdb_put_dbl(rtdb, 'charge', chg, status)
       ok = ok .and. status

@@ -314,6 +314,21 @@ static void test_open_shell_functionals_with_an_analytic_hessian(void **state) {
   analytic_hessian_at(&closed, kWaterAng, hessian);
 }
 
+// NWChem keeps the functional of its last DFT calculation, and its response
+// equations took a Hartree-Fock calculation after it for DFT.
+static void test_hartree_fock_hessian_after_dft(void **state) {
+  (void)state;
+  const struct setting dft = {.theory = "dft", .text = "dft\n  xc pbe0\nend"};
+  double hartree_fock[N_COORDS * N_COORDS] = {0.0};
+  double after_dft[N_COORDS * N_COORDS] = {0.0};
+  double gradient[N_COORDS] = {0.0};
+  analytic_hessian_at(&kFreeWater, kWaterAng, hartree_fock);
+  gradient_at(&dft, kWaterAng, gradient);
+  analytic_hessian_at(&kFreeWater, kWaterAng, after_dft);
+  for (int i = 0; i < N_COORDS * N_COORDS; ++i)
+    assert_true(fabs(after_dft[i] - hartree_fock[i]) < kHessianError);
+}
+
 // NWChem's last gradient belongs to a displaced geometry. The energy that
 // comes with the Hessian does not.
 // "task:numerical" makes NWChem take differences of energies for a gradient
@@ -450,6 +465,7 @@ int main(void) {
       cmocka_unit_test(test_analytic_hessian_is_that_of_the_gradients),
       cmocka_unit_test(test_methods_without_an_analytic_hessian),
       cmocka_unit_test(test_open_shell_functionals_with_an_analytic_hessian),
+      cmocka_unit_test(test_hartree_fock_hessian_after_dft),
       cmocka_unit_test(test_hessian_from_differences_of_nwchem),
       cmocka_unit_test(test_the_last_charge_of_a_long_list_counts),
       cmocka_unit_test(test_forces_and_hessian_next_to_a_charge),
