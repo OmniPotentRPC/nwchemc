@@ -1,0 +1,22 @@
+(
+  basis = "sto-3g",
+  theory = "dft",
+  scfType = "rhf",
+  charge = 0,
+  multiplicity = 3,
+  nwchemRoot = "@NWCHEM_ROOT@",
+  task = "gradient",
+  scratchDir = "@NWCHEMC_TEST_SCRATCH@",
+  permanentDir = "@NWCHEMC_TEST_PERMANENT@",
+  inputStanzas = [
+    (
+      kind = dft,
+      dft = (
+        xc = "b3lyp",
+        odft = true,
+        iterations = 2,
+        energyConv = 1.0e-8
+      )
+    )
+  ]
+)

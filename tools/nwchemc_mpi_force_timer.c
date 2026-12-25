@@ -11,6 +11,7 @@
  * Rank 0 prints:
  *   nwchemc_mpi_force system=... ranks=P wall_s=... energy_h=... maxabs_g=... ok=... msg=...
  */
+#define _POSIX_C_SOURCE 200809L
 #include <dlfcn.h>
 #include <math.h>
 #include <mpi.h>

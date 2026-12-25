@@ -10,7 +10,7 @@
 
 module nwchem_embed_c_api
   use, intrinsic :: iso_c_binding, only: &
-      c_char, c_double, c_int, c_long_long, c_null_char
+      c_char, c_double, c_int, c_long_long, c_null_char, c_ptr
   use, intrinsic :: iso_fortran_env, only: real64
   ! Config knobs live in nwchemc_embed_apply_params (capnp-fortran decode path).
   use nwchemc_embed_apply_params_mod, only: &
@@ -676,21 +676,139 @@ module nwchem_embed_c_api
     end subroutine nwchem_legacy_optimize
   end interface
 
+
+  interface
+    function setjmp(env) bind(C, name="setjmp") result(rc)
+      import c_ptr, c_int
+      type(c_ptr), value :: env
+      integer(c_int) :: rc
+    end function setjmp
+
+    function nwchemc_jmp_slot(slot) bind(C) result(env)
+      import c_ptr, c_int
+      integer(c_int), value :: slot
+      type(c_ptr) :: env
+    end function nwchemc_jmp_slot
+
+    function nwchemc_guard_depth() bind(C) result(depth)
+      import c_int
+      integer(c_int) :: depth
+    end function nwchemc_guard_depth
+
+    subroutine nwchemc_guard_set_depth(depth) bind(C)
+      import c_int
+      integer(c_int), value :: depth
+    end subroutine nwchemc_guard_set_depth
+
+    function nwchemc_guard_limit() bind(C) result(limit)
+      import c_int
+      integer(c_int) :: limit
+    end function nwchemc_guard_limit
+
+    function nwchemc_runtime_dead() bind(C) result(dead)
+      import c_int
+      integer(c_int) :: dead
+    end function nwchemc_runtime_dead
+
+    subroutine nwchemc_guard_message(buf, len) bind(C)
+      import c_char, c_int
+      character(kind=c_char), intent(out) :: buf(*)
+      integer(c_int), value :: len
+    end subroutine nwchemc_guard_message
+
+    subroutine nwchemc_publish_guard_message() bind(C)
+    end subroutine nwchemc_publish_guard_message
+
+    subroutine nwchemc_guard_recover()
+    end subroutine nwchemc_guard_recover
+
+    subroutine nwchemc_take_baseline(ok)
+      integer, intent(out) :: ok
+    end subroutine nwchemc_take_baseline
+
+    function nwchemc_guard_snapshot(kind) result(rc)
+      integer, intent(in) :: kind
+      integer :: rc
+    end function nwchemc_guard_snapshot
+
+    function nwchemc_remembered_rtdb() result(rtdb)
+      integer :: rtdb
+    end function nwchemc_remembered_rtdb
+
+    subroutine nwchemc_count_runtime(n_ga, ma_left)
+      integer, intent(out) :: n_ga, ma_left
+    end subroutine nwchemc_count_runtime
+  end interface
+
 contains
+
+  subroutine guard_copy_message(msg)
+    character(len=*), intent(out) :: msg
+    character(kind=c_char) :: buf(512)
+    integer :: i
+    buf = c_null_char
+    call nwchemc_guard_message(buf, 512_c_int)
+    msg = ' '
+    do i = 1, min(len(msg), 511)
+      if (buf(i) == c_null_char) exit
+      msg(i:i) = buf(i)
+    end do
+  end subroutine guard_copy_message
+
+  subroutine set_not_ready_errmsg(errmsg, errmsg_len)
+    character(kind=c_char), intent(out) :: errmsg(*)
+    integer(c_int), intent(in) :: errmsg_len
+    character(len=512) :: msg
+    call guard_copy_message(msg)
+    if (len_trim(msg) == 0) msg = 'embed not initialized'
+    call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+  end subroutine set_not_ready_errmsg
+
+  subroutine runtime_counts(n_ga, ma_left) bind(C, name='nwchemc_runtime_counts')
+    integer(c_int), intent(out) :: n_ga
+    integer(c_long_long), intent(out) :: ma_left
+    integer :: nga, mleft
+    call nwchemc_count_runtime(nga, mleft)
+    n_ga = int(nga, c_int)
+    ma_left = int(mleft, c_long_long)
+  end subroutine runtime_counts
+
 
   !> Ensure GA/MA/RTDB once; safe to call repeatedly from C.
   subroutine nwchemc_embed_init() bind(C, name='nwchemc_embed_init')
-    integer :: ok, owns_mpi
+    integer :: ok, owns_mpi, base_ok
+    integer(c_int) :: guard_slot, guard_jrc
     if (.not. allocated(applied_input_blocks)) applied_input_blocks = ' '
     if (rtdb_ready) return
     if (runtime_finalized) return
+    if (nwchemc_runtime_dead() /= 0_c_int) return
     if (.not. ga_ready) then
+      guard_slot = nwchemc_guard_depth()
+      guard_jrc = 0_c_int
+      if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) &
+          guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+      if (guard_jrc /= 0_c_int) then
+        call nwchemc_guard_recover()
+        call nwchemc_guard_set_depth(guard_slot)
+        ga_ready = .false.
+        rtdb_ready = .false.
+        return
+      end if
+      if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) return
+      call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+      if (nwchemc_guard_snapshot(1) /= 0) then
+        call nwchemc_guard_set_depth(guard_slot)
+        return
+      end if
       call nwchem_legacy_init(rtdb_handle, ok, owns_mpi)
       if (ok /= 0) then
+        call nwchemc_guard_set_depth(guard_slot)
         rtdb_handle = -1
         rtdb_ready = .false.
         return
       end if
+      call nwchemc_take_baseline(base_ok)
+      call nwchemc_guard_set_depth(guard_slot)
       owns_mpi_runtime = owns_mpi /= 0
       ga_ready = .true.
       rtdb_ready = .true.
@@ -701,12 +819,34 @@ contains
       bind(C, name='nwchemc_embed_reset_rtdb')
     integer(c_int) :: rc
     integer :: ok
+    integer(c_int) :: guard_slot, guard_jrc
+    character(len=512) :: msg
 
     rc = -1_c_int
     if (runtime_finalized) return
     call nwchemc_embed_init()
     if (.not. rtdb_ready) return
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) &
+        guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      rtdb_ready = rtdb_handle >= 0 .and. nwchemc_runtime_dead() == 0_c_int
+      return
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) return
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      return
+    end if
     call nwchem_legacy_reset_rtdb(rtdb_handle, ok)
+    call nwchemc_guard_set_depth(guard_slot)
     if (ok == 0) then
       rtdb_ready = .true.
       rc = 0_c_int
@@ -1190,6 +1330,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64), allocatable :: pos(:), cell(:)
     integer, allocatable :: z(:)
@@ -1200,7 +1342,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -1225,6 +1367,39 @@ contains
       deallocate (pos, cell, z)
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_energy_only(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -1241,6 +1416,7 @@ contains
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
         energy_h, msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     call set_c_errmsg(errmsg, errmsg_len, trim(msg))
     if (ok == 0) rc = 0_c_int
@@ -1310,6 +1486,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64), allocatable :: pos(:), grad(:), cell(:)
     integer, allocatable :: z(:)
@@ -1320,7 +1498,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -1345,6 +1523,39 @@ contains
       call set_c_errmsg(errmsg, errmsg_len, 'brillouin kvector allocation failed')
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, grad, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, grad, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, grad, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_energy_grad(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -1361,6 +1572,7 @@ contains
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
         energy_h, grad, msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, 3 * n
       grad_h_bohr(i) = real(grad(i), kind=c_double)
@@ -1432,6 +1644,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64), allocatable :: pos(:), dipole(:), cell(:)
     integer, allocatable :: z(:)
@@ -1445,7 +1659,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -1472,6 +1686,39 @@ contains
       call set_c_errmsg(errmsg, errmsg_len, 'brillouin kvector allocation failed')
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, dipole, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, dipole, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, dipole, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_dipole(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -1488,6 +1735,7 @@ contains
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
         energy_h, dipole, msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, 3
       dipole_au(i) = real(dipole(i), kind=c_double)
@@ -1560,6 +1808,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64), allocatable :: pos(:), polarizability(:), cell(:)
     integer, allocatable :: z(:)
@@ -1573,7 +1823,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -1601,6 +1851,39 @@ contains
       deallocate (pos, polarizability, cell, z)
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, polarizability, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, polarizability, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, polarizability, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_polarizability(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -1617,6 +1900,7 @@ contains
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
         energy_h, polarizability, msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, 12
       polarizability_au(i) = real(polarizability(i), kind=c_double)
@@ -1689,6 +1973,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64), allocatable :: pos(:), quadrupole(:), cell(:)
     integer, allocatable :: z(:)
@@ -1702,7 +1988,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -1730,6 +2016,39 @@ contains
       deallocate (pos, quadrupole, cell, z)
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, quadrupole, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, quadrupole, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, quadrupole, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_quadrupole(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -1746,6 +2065,7 @@ contains
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
         energy_h, quadrupole, msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, 6
       quadrupole_au(i) = real(quadrupole(i), kind=c_double)
@@ -1817,6 +2137,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64), allocatable :: pos(:), stress(:), cell(:)
     integer, allocatable :: z(:)
@@ -1830,7 +2152,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -1856,6 +2178,39 @@ contains
       deallocate (pos, stress, cell, z)
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, stress, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, stress, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, stress, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_stress(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -1872,6 +2227,7 @@ contains
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
         energy_h, stress, msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, 9
       stress_au(i) = real(stress(i), kind=c_double)
@@ -1944,6 +2300,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64), allocatable :: pos(:), optpos(:), cell(:)
     integer, allocatable :: z(:)
@@ -1954,7 +2312,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -1981,6 +2339,39 @@ contains
       deallocate (pos, optpos, cell, z)
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, optpos, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, optpos, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, optpos, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_optimize(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -1997,6 +2388,7 @@ contains
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
         energy_h, optpos, msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, 3 * n
       optimized_positions_ang(i) = real(optpos(i), kind=c_double)
@@ -2194,6 +2586,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, ndof, mode_count, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64) :: energy_h
     real(real64), allocatable :: pos(:), freq(:), intensity(:), modes(:), cell(:)
@@ -2206,7 +2600,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -2252,6 +2646,39 @@ contains
           projected_intensity, cell, z)
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, freq, intensity, modes, projected_freq, projected_intensity, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, freq, intensity, modes, projected_freq, projected_intensity, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, freq, intensity, modes, projected_freq, projected_intensity, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_frequencies(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -2270,6 +2697,7 @@ contains
         energy_h, freq, intensity, modes, int(read_modes), projected_freq, &
         projected_intensity, int(read_projected), thermochemistry, &
         int(read_thermo), msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, ndof
       frequencies_cm1(i) = real(freq(i), kind=c_double)
@@ -2376,6 +2804,8 @@ contains
     integer(c_int), intent(in), value :: errmsg_len
     integer(c_int) :: rc
     integer :: ok, n, n2, i
+    integer(c_int) :: guard_slot, guard_jrc
+    logical :: guard_on
     character(len=512) :: msg
     real(real64) :: energy_h
     real(real64), allocatable :: pos(:), hess(:), cell(:)
@@ -2387,7 +2817,7 @@ contains
 
     call nwchemc_embed_init()
     if (.not. rtdb_ready) then
-      call set_c_errmsg(errmsg, errmsg_len, 'embed not initialized')
+      call set_not_ready_errmsg(errmsg, errmsg_len)
       return
     end if
 
@@ -2415,6 +2845,39 @@ contains
       call set_c_errmsg(errmsg, errmsg_len, 'brillouin kvector allocation failed')
       return
     end if
+    guard_slot = nwchemc_guard_depth()
+    guard_jrc = 0_c_int
+    guard_on = .false.
+    if (guard_slot >= 0_c_int .and. guard_slot < nwchemc_guard_limit()) then
+      guard_jrc = setjmp(nwchemc_jmp_slot(guard_slot))
+    end if
+    if (guard_slot < 0_c_int .or. guard_slot >= nwchemc_guard_limit()) then
+      call set_c_errmsg(errmsg, errmsg_len, &
+          'the runtime cannot be restored')
+      if (allocated(pos)) deallocate (pos, hess, cell, z)
+      return
+    end if
+    if (guard_jrc /= 0_c_int) then
+      call guard_copy_message(msg)
+      call nwchemc_guard_recover()
+      call nwchemc_guard_set_depth(guard_slot)
+      rtdb_handle = nwchemc_remembered_rtdb()
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, hess, cell, z)
+      return
+    end if
+    call nwchemc_guard_set_depth(guard_slot + 1_c_int)
+    if (nwchemc_guard_snapshot(2) /= 0) then
+      call nwchemc_guard_set_depth(guard_slot)
+      call guard_copy_message(msg)
+      if (len_trim(msg) == 0) msg = 'the runtime cannot be restored'
+      call nwchemc_publish_guard_message()
+      call set_c_errmsg(errmsg, errmsg_len, trim(msg))
+      if (allocated(pos)) deallocate (pos, hess, cell, z)
+      return
+    end if
+    guard_on = .true.
     call nwchem_legacy_hessian(rtdb_handle, n, pos, z, cell, &
         int(has_cell), applied_basis, applied_theory, applied_scf_type, applied_input_blocks, &
         int(charge), max(1, int(mult)), applied_dft_direct, applied_dft_smear_on, &
@@ -2431,6 +2894,7 @@ contains
         applied_brillouin_monkhorst_pack, applied_brillouin_max_kpoints_print, &
         applied_brillouin_kvector_count, applied_brillouin_kvectors, &
         analytic_only, energy_h, hess, msg, ok)
+    if (guard_on) call nwchemc_guard_set_depth(guard_slot)
 
     do i = 1, n2
       hessian_h_bohr2(i) = real(hess(i), kind=c_double)

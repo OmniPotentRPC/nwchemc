@@ -1,12 +1,12 @@
 #include "nwchemc.h"
 #include "nwchemc_params.h"
 
-#include <cmocka.h>
-#include <errno.h>
-#include <math.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
+#include <cmocka.h>
+#include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

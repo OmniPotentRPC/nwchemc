@@ -286,6 +286,9 @@ if(NWCHEMC_NEEDS_CAPNP_C)
     src/nwchemc_embed_apply_params.f90
   )
   target_link_libraries(nwchemc_apply_f PUBLIC capnp_f)
+  target_compile_options(nwchemc_apply_f PRIVATE
+    $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-ffree-line-length-none>
+  )
   set_target_properties(nwchemc_apply_f PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     Fortran_VISIBILITY_PRESET hidden
@@ -424,6 +427,30 @@ if(NWCHEMC_WITH_NWCHEM)
     )
   endif()
 
+  add_library(nwchemc_errquit STATIC
+    src/nwchemc_errquit.F
+    src/nwchemc_guard.F
+    src/nwchemc_guard.c
+  )
+  set_target_properties(nwchemc_errquit PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+  )
+  target_include_directories(nwchemc_errquit PRIVATE ${NWCHEM_EMBED_INCLUDES})
+  target_compile_definitions(nwchemc_errquit PRIVATE
+    NWCHEMC_HAS_NWCHEM
+    GFORTRAN
+    LINUX64
+    EXT_INT
+    OPENBLAS
+  )
+  target_compile_options(nwchemc_errquit PRIVATE
+    "$<$<COMPILE_LANGUAGE:Fortran>:${NWCHEM_FORTRAN_OPTIONS}>"
+    $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-std=legacy>
+    $<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-fallow-argument-mismatch>
+    $<$<COMPILE_LANGUAGE:C>:-Wall>
+    $<$<COMPILE_LANGUAGE:C>:-Wextra>
+  )
+
   add_library(nwchemc_legacy STATIC
     src/nwchem_embed_legacy.F
     src/nwchem_rtdb_put_dbl_array.F
@@ -486,7 +513,7 @@ if(NWCHEMC_WITH_NWCHEM)
     "${NWCHEMC_NWCHEM_ROOT}/src/include"
     "${NWCHEMC_NWCHEM_ROOT}/src/tools/install/include"
   )
-  target_compile_definitions(nwchemc PRIVATE NWCHEMC_HAS_NWCHEM GFORTRAN)
+  target_compile_definitions(nwchemc PRIVATE NWCHEMC_HAS_NWCHEM GFORTRAN NWCHEMC_ERRQUIT_GUARD=1)
   target_compile_options(nwchemc PRIVATE
     $<$<COMPILE_LANGUAGE:C>:-Wall>
     $<$<COMPILE_LANGUAGE:C>:-Wextra>
@@ -520,16 +547,23 @@ if(NWCHEMC_WITH_NWCHEM)
   # TARGET_NAME lets install(EXPORT) add the namespace inside LINK_LIBRARY; a
   # bare name stays as it is and an installed package then asks for
   # -lnwchemc_legacy.
+  # errquit is its own archive so its definition is the first one the link
+  # sees. A wrap flag is not used: one of the two linkers has none. The
+  # flag that keeps the first definition is selected from the system name.
+  set(NWCHEMC_WHOLE_ERRQUIT
+    "$<LINK_LIBRARY:WHOLE_ARCHIVE,$<TARGET_NAME:nwchemc_errquit>>")
   set(NWCHEMC_WHOLE_LEGACY
     "$<LINK_LIBRARY:WHOLE_ARCHIVE,$<TARGET_NAME:nwchemc_legacy>>")
   if(NWCHEMC_BUILD_SHARED)
     target_link_libraries(nwchemc PRIVATE
+      "${NWCHEMC_WHOLE_ERRQUIT}"
       "${NWCHEMC_WHOLE_LEGACY}"
       nwchemc_params
       ${NWCHEM_LINK_ITEMS}
     )
   else()
     target_link_libraries(nwchemc PUBLIC
+      "${NWCHEMC_WHOLE_ERRQUIT}"
       "${NWCHEMC_WHOLE_LEGACY}"
       nwchemc_params
       ${NWCHEM_LINK_ITEMS}
@@ -548,10 +582,17 @@ if(NWCHEMC_WITH_NWCHEM)
     else()
       target_link_options(nwchemc INTERFACE "LINKER:--allow-multiple-definition")
     endif()
+  elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    if(NWCHEMC_BUILD_SHARED)
+      target_link_options(nwchemc PRIVATE "LINKER:-multiply_defined,suppress")
+    else()
+      target_link_options(nwchemc INTERFACE "LINKER:-multiply_defined,suppress")
+    endif()
   endif()
 
   install(TARGETS
     nwchemc
+    nwchemc_errquit
     nwchemc_legacy
     nwchemc_params
     nwchemc_apply_f
@@ -1815,6 +1856,29 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       "${nwchem_params_BIN}"
     )
 
+    add_executable(nwchem-multiplicity tests/test_nwchem_multiplicity.c)
+    target_sources(nwchem-multiplicity PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
+    target_include_directories(nwchem-multiplicity PRIVATE
+      ${NWCHEMC_INCLUDE_DIRS}
+      "${CMAKE_CURRENT_SOURCE_DIR}/schema"
+      "${NWCHEMC_SCHEMA_BUILD_DIR}"
+      ${CAPNP_C_INCLUDES}
+    )
+    target_link_libraries(nwchem-multiplicity PRIVATE
+      nwchemc
+      capnp_c_runtime
+      PkgConfig::CMOCKA
+    )
+    if(NWCHEMC_M_LIBRARY)
+      target_link_libraries(nwchem-multiplicity PRIVATE "${NWCHEMC_M_LIBRARY}")
+    endif()
+    target_compile_options(nwchem-multiplicity PRIVATE ${NWCHEMC_COMMON_C_WARNINGS})
+    target_compile_definitions(nwchem-multiplicity PRIVATE
+      "NWCHEMC_TEST_SCRATCH_DIR=\"${NWCHEMC_TEST_SCRATCH}\""
+      "NWCHEMC_TEST_PERMANENT_DIR=\"${NWCHEMC_TEST_PERMANENT}\""
+    )
+    nwchemc_add_real_nwchem_test(nwchem-multiplicity nwchem-multiplicity)
+
     add_executable(nwchem-session-result tests/test_nwchem_session_result.c)
     target_sources(nwchem-session-result PRIVATE ${NWCHEMC_SCHEMA_CAPNP_C})
     target_include_directories(nwchem-session-result PRIVATE
@@ -1906,6 +1970,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       tests/nwchem_rtdb_probe_get_int_array.F
     )
     target_link_libraries(nwchem-pseudopotential-rtdb PRIVATE
+      nwchemc_errquit
       nwchemc_legacy
       ${NWCHEM_LINK_ITEMS}
       PkgConfig::CMOCKA
@@ -1982,6 +2047,7 @@ if(NWCHEMC_BUILD_TESTS AND BUILD_TESTING)
       tests/nwchem_geometry_basis_rtdb_probe.F
     )
     target_link_libraries(nwchem-geometry-basis-rtdb PRIVATE
+      nwchemc_errquit
       nwchemc_legacy
       ${NWCHEM_LINK_ITEMS}
       PkgConfig::CMOCKA

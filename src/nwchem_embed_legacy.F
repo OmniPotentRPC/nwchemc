@@ -81,6 +81,7 @@ C     RTDB in permanent/scratch via util_file_name (needs dirs above).
      $     .false.)
       call geom_hnd_parallel(.true.)
       call nxtask_init(rtdb)
+      call nwchemc_remember_rtdb(rtdb)
       ok = 0
       return
       end
@@ -131,6 +132,9 @@ C     may set ccsd:restart again.
       status = rtdb_put(rtdb, 'ccsd:restart', mt_log, 1,
      $     restart_ccsd)
       if (.not. status) return
+      call nwchemc_remember_rtdb(rtdb)
+C     The directories can be new, and the input is read after this.
+      call nwchemc_note_open_files
       ok = 0
       return
       end
@@ -609,7 +613,8 @@ C     NWChem RTDB-facing APIs; user stanzas still use NWChem input handlers.
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
       if (.not. nwchemc_run_task(rtdb, task_energy)) then
-         errmsg = 'task_energy/scf failed'
+         call nwchemc_note_task_false(rtdb,
+     $        'task_energy/scf failed', errmsg)
          return
       endif
       call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
@@ -761,8 +766,8 @@ C        atomic guess before reporting failure.
      $        rtdb_cput(rtdb, 'dft:input vectors', 1, 'atomic')
          if (status) status = nwchemc_run_task(rtdb, task_gradient)
          if (.not. status) then
-            errmsg = 'task_gradient failed (warm and atomic guess)'
-            status = rtdb_delete(rtdb, 'nwchemc:setup')
+            call nwchemc_note_task_false(rtdb,
+     $           'task_gradient failed (warm and atomic guess)', errmsg)
             return
          endif
       endif
@@ -904,7 +909,8 @@ C        atomic guess before reporting failure.
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
       if (.not. nwchemc_run_task(rtdb, task_energy)) then
-         errmsg = 'task_energy/scf failed'
+         call nwchemc_note_task_false(rtdb,
+     $        'task_energy/scf failed', errmsg)
          return
       endif
       call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
@@ -1053,7 +1059,8 @@ C        atomic guess before reporting failure.
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
       if (.not. nwchemc_run_task(rtdb, task_energy)) then
-         errmsg = 'task_energy/scf failed'
+         call nwchemc_note_task_false(rtdb,
+     $        'task_energy/scf failed', errmsg)
          return
       endif
       call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
@@ -1290,7 +1297,8 @@ C        atomic guess before reporting failure.
       status = rtdb_cput(rtdb, 'task:theory', 1, theory_name)
 
       if (.not. nwchemc_run_task(rtdb, task_energy)) then
-         errmsg = 'task_energy/scf failed'
+         call nwchemc_note_task_false(rtdb,
+     $        'task_energy/scf failed', errmsg)
          return
       endif
       call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
@@ -1668,7 +1676,8 @@ C        atomic guess before reporting failure.
 C     Differences of gradients leave the energy of the last displaced
 C     geometry behind, so the energy comes from a run of its own.
       if (.not. nwchemc_run_task(rtdb, task_energy)) then
-         errmsg = 'task_energy/scf failed'
+         call nwchemc_note_task_false(rtdb,
+     $        'task_energy/scf failed', errmsg)
          return
       endif
       call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
@@ -1894,7 +1903,8 @@ C     geometry behind, so the energy comes from a run of its own.
 
 C     See nwchem_legacy_hessian for the order.
       if (.not. nwchemc_run_task(rtdb, task_energy)) then
-         errmsg = 'task_energy/scf failed'
+         call nwchemc_note_task_false(rtdb,
+     $        'task_energy/scf failed', errmsg)
          return
       endif
       call nwchemc_fetch_task_energy(rtdb, theory_name, energy_h,
@@ -2653,6 +2663,14 @@ c        TDDFT SP forces: persist CI vectors + util paths + grad root.
             ok = ok .and. status
          endif
       else
+C        The SCF module reads the number of open shells and not the
+C        multiplicity. A singlet is also what a caller gets who names no
+C        multiplicity, so it leaves the nopen of the input in place.
+         if (mult .gt. 1) then
+            nopen = mult - 1
+            call nwchemc_rtdb_put_int(rtdb, 'scf:nopen', nopen, status)
+            ok = ok .and. status
+         endif
          status = rtdb_cput(rtdb, 'scf:type', 1, scf_type)
          ok = ok .and. status
 c        Post-SCF theories (ccsd/mp2/tce/...) need HF reference scftype too.
@@ -3383,6 +3401,9 @@ C     Live geometry handle in RTDB (no COMMON; GCC16 rejects COMMON+SAVE).
          errmsg = 'geometry allocation failed'
          return
       endif
+C     A new setup: the SCF module leaves the open shells of the run before
+C     in the database, and the input of this one comes later.
+      status = rtdb_delete(rtdb, 'scf:nopen')
       if (.not. geom_create(geom, 'geometry')) then
          errmsg = 'geom_create failed'
          deallocate(coords, charge, mass, tags)

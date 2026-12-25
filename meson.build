@@ -115,6 +115,8 @@ if need_capnp_c
     'nwchemc_apply_f',
     [potentials_capnp_f, 'src/nwchemc_embed_apply_params.f90'],
     dependencies: capnp_fortran_dep,
+    # The generated schema exceeds the 132-column free-form limit.
+    fortran_args: ['-ffree-line-length-none'],
     gnu_symbol_visibility: 'hidden',
     install: false,
   )
@@ -236,6 +238,18 @@ if has_nwchem
     check: true,
   ).stdout().strip()
   nwchem_utility_libs = nwchem_utility_libs_raw == '' ? [] : nwchem_utility_libs_raw.split()
+  nwchemc_errquit = static_library(
+    'nwchemc_errquit',
+    [
+      'src/nwchemc_errquit.F',
+      'src/nwchemc_guard.F',
+      'src/nwchemc_guard.c',
+    ],
+    include_directories: inc,
+    c_args: common_c_args,
+    fortran_args: nwchem_legacy_args,
+    install: false,
+  )
   nwchemc_legacy = static_library(
     'nwchemc_legacy',
     [
@@ -291,7 +305,13 @@ if has_nwchem
     endif
   endif
   nwchemc_version_script = meson.current_source_dir() / 'src/libnwchemc.map'
-  nwchemc_shared_link_args = nwchem_link_args + ['-Wl,--allow-multiple-definition']
+  # The first of two global definitions is kept. One of the two linkers
+  # has no wrap flag, so the engine defines errquit and is linked first.
+  nwchem_duplicate_args = ['-Wl,--allow-multiple-definition']
+  if host_machine.system() == 'darwin'
+    nwchem_duplicate_args = ['-Wl,-multiply_defined,suppress']
+  endif
+  nwchemc_shared_link_args = nwchem_link_args + nwchem_duplicate_args
   nwchemc_shared_link_depends = []
   if builds_shared_nwchemc and host_machine.system() == 'linux' and cc.get_argument_syntax() == 'gcc'
     nwchemc_shared_link_args += ['-Wl,--version-script=' + nwchemc_version_script]
@@ -304,10 +324,10 @@ if has_nwchem
     nwchemc_capabilities_sources,
     include_directories: [inc] + nwchemc_params_includes,
     dependencies: nwchemc_params_deps + [nwchemc_apply_f_dep, dl_dep],
-    c_args: nwchem_c_args + (builds_shared_nwchemc ? ['-DNWCHEMC_BUILDING_SHARED=1'] : []),
+    c_args: nwchem_c_args + ['-DNWCHEMC_ERRQUIT_GUARD=1'] + (builds_shared_nwchemc ? ['-DNWCHEMC_BUILDING_SHARED=1'] : []),
     fortran_args: nwchem_f90_args,
     gnu_symbol_visibility: 'hidden',
-    link_whole: nwchemc_legacy,
+    link_whole: [nwchemc_errquit, nwchemc_legacy],
     link_args: nwchemc_shared_link_args,
     link_depends: nwchemc_shared_link_depends,
     soversion: meson.project_version().split('.')[0],
@@ -318,9 +338,7 @@ if has_nwchem
   if not builds_shared_nwchemc
     nwchemc_consumer_deps += nwchemc_params_deps + [dl_dep]
     # allow-multiple so embed ga_create_JKblocked wins over NWChem moints.
-    nwchemc_consumer_link_args += nwchem_link_args + [
-      '-Wl,--allow-multiple-definition',
-    ]
+    nwchemc_consumer_link_args += nwchem_link_args + nwchem_duplicate_args
   endif
   nwchemc_dep = declare_dependency(
     link_with: nwchemc,
@@ -1098,6 +1116,111 @@ if get_option('with_tests')
         '@OUTPUT@',
       ],
     )
+    nwchem_errquit_scf_good_text = configure_file(
+      input: 'tests/nwchem_params_errquit_scf_good.capnp.txt.in',
+      output: 'nwchem_params_errquit_scf_good.capnp.txt',
+      configuration: params_conf,
+    )
+    nwchem_errquit_scf_good_bin = custom_target(
+      'nwchem_errquit_scf_good_bin',
+      input: nwchem_errquit_scf_good_text,
+      output: 'nwchem_params_errquit_scf_good.bin',
+      command: [
+        python,
+        meson.current_source_dir() / 'tests/encode_capnp.py',
+        capnp,
+        meson.current_source_dir() / 'schema/Potentials.capnp',
+        'NWChemParams',
+        '@INPUT@',
+        '@OUTPUT@',
+      ],
+    )
+    nwchem_errquit_scf_short_text = configure_file(
+      input: 'tests/nwchem_params_errquit_scf_short.capnp.txt.in',
+      output: 'nwchem_params_errquit_scf_short.capnp.txt',
+      configuration: params_conf,
+    )
+    nwchem_errquit_scf_short_bin = custom_target(
+      'nwchem_errquit_scf_short_bin',
+      input: nwchem_errquit_scf_short_text,
+      output: 'nwchem_params_errquit_scf_short.bin',
+      command: [
+        python,
+        meson.current_source_dir() / 'tests/encode_capnp.py',
+        capnp,
+        meson.current_source_dir() / 'schema/Potentials.capnp',
+        'NWChemParams',
+        '@INPUT@',
+        '@OUTPUT@',
+      ],
+    )
+    nwchem_errquit_dft_good_text = configure_file(
+      input: 'tests/nwchem_params_errquit_dft_good.capnp.txt.in',
+      output: 'nwchem_params_errquit_dft_good.capnp.txt',
+      configuration: params_conf,
+    )
+    nwchem_errquit_dft_good_bin = custom_target(
+      'nwchem_errquit_dft_good_bin',
+      input: nwchem_errquit_dft_good_text,
+      output: 'nwchem_params_errquit_dft_good.bin',
+      command: [
+        python,
+        meson.current_source_dir() / 'tests/encode_capnp.py',
+        capnp,
+        meson.current_source_dir() / 'schema/Potentials.capnp',
+        'NWChemParams',
+        '@INPUT@',
+        '@OUTPUT@',
+      ],
+    )
+    nwchem_errquit_dft_short_text = configure_file(
+      input: 'tests/nwchem_params_errquit_dft_short.capnp.txt.in',
+      output: 'nwchem_params_errquit_dft_short.capnp.txt',
+      configuration: params_conf,
+    )
+    nwchem_errquit_dft_short_bin = custom_target(
+      'nwchem_errquit_dft_short_bin',
+      input: nwchem_errquit_dft_short_text,
+      output: 'nwchem_params_errquit_dft_short.bin',
+      command: [
+        python,
+        meson.current_source_dir() / 'tests/encode_capnp.py',
+        capnp,
+        meson.current_source_dir() / 'schema/Potentials.capnp',
+        'NWChemParams',
+        '@INPUT@',
+        '@OUTPUT@',
+      ],
+    )
+    nwchem_errquit_test = executable(
+      'test_nwchem_errquit',
+      ['tests/test_nwchem_errquit.c', 'tests/nwchemc_call_errquit.f90'],
+      include_directories: inc,
+      dependencies: [cmocka_dep, nwchemc_dep],
+      c_args: common_c_args + [
+        '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
+        '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
+      ],
+      fortran_args: nwchem_legacy_args,
+    )
+    test(
+      'nwchem-errquit',
+      nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_errquit_test,
+      args: nwchem_test_mpi_ranks > 1
+        ? [
+          '-np', nwchem_test_mpi_ranks.to_string(), nwchem_errquit_test,
+          nwchem_errquit_scf_good_bin, nwchem_errquit_scf_short_bin,
+          nwchem_errquit_dft_good_bin, nwchem_errquit_dft_short_bin,
+        ]
+        : [
+          nwchem_errquit_scf_good_bin, nwchem_errquit_scf_short_bin,
+          nwchem_errquit_dft_good_bin, nwchem_errquit_dft_short_bin,
+        ],
+      env: nwchem_test_mpi_env,
+      is_parallel: false,
+      timeout: 900,
+      suite: ['errquit'],
+    )
     nwchem_energy_gradient_test = executable(
       'test_nwchem_energy_gradient',
       'tests/test_nwchem_energy_gradient.c',
@@ -1483,6 +1606,26 @@ if get_option('with_tests')
         )
       endif
     endforeach
+    nwchem_multiplicity_test = executable(
+      'test_nwchem_multiplicity',
+      'tests/test_nwchem_multiplicity.c',
+      include_directories: [inc] + nwchemc_params_includes,
+      dependencies: [math_dep, cmocka_dep, nwchemc_dep] + nwchemc_params_deps,
+      c_args: common_c_args + [
+        '-DNWCHEMC_TEST_SCRATCH_DIR="' + test_scratch_dir + '"',
+        '-DNWCHEMC_TEST_PERMANENT_DIR="' + test_permanent_dir + '"',
+      ],
+    )
+    test(
+      'nwchem-multiplicity',
+      nwchem_test_mpi_ranks > 1 ? nwchem_test_mpirun : nwchem_multiplicity_test,
+      args: nwchem_test_mpi_ranks > 1
+        ? ['-np', nwchem_test_mpi_ranks.to_string(), nwchem_multiplicity_test]
+        : [],
+      env: nwchem_test_mpi_env,
+      is_parallel: false,
+      timeout: 600,
+    )
     nwchem_session_result_test = executable(
       'test_nwchem_session_result',
       'tests/test_nwchem_session_result.c',
@@ -1595,8 +1738,8 @@ if get_option('with_tests')
       ],
       include_directories: inc,
       dependencies: [cmocka_dep],
-      link_with: nwchemc_legacy,
-      link_args: nwchem_link_args + ['-Wl,--allow-multiple-definition'],
+      link_with: [nwchemc_errquit, nwchemc_legacy],
+      link_args: nwchem_link_args + nwchem_duplicate_args,
       c_args: common_c_args,
       fortran_args: nwchem_legacy_args,
     )
@@ -1621,8 +1764,8 @@ if get_option('with_tests')
       ] + nwchemc_params_sources,
       include_directories: [inc] + nwchemc_params_includes,
       dependencies: [cmocka_dep] + nwchemc_params_deps,
-      link_with: nwchemc_legacy,
-      link_args: nwchem_link_args + ['-Wl,--allow-multiple-definition'],
+      link_with: [nwchemc_errquit, nwchemc_legacy],
+      link_args: nwchem_link_args + nwchem_duplicate_args,
       c_args: common_c_args,
       fortran_args: nwchem_legacy_args,
     )
@@ -1701,9 +1844,9 @@ if get_option('with_tests')
       ],
       include_directories: inc,
       dependencies: [cmocka_dep],
-      link_with: nwchemc_legacy,
+      link_with: [nwchemc_errquit, nwchemc_legacy],
       # Embed provides ga_create_JKblocked; allow multiple vs NWChem moints.
-      link_args: nwchem_link_args + ['-Wl,--allow-multiple-definition'],
+      link_args: nwchem_link_args + nwchem_duplicate_args,
       c_args: common_c_args,
       fortran_args: nwchem_legacy_args,
     )
@@ -1727,6 +1870,8 @@ if get_option('with_tests')
         meson.current_build_dir() / 'installed-cmake-consumer-prefix',
         '--cmake',
         cmake_prog.full_path(),
+        '--cc',
+        cc.cmd_array().length() > 1 ? cc.cmd_array()[1] : cc.cmd_array()[0],
         '--nwchem-root',
         nwchem_root,
         '--nwchem-target',

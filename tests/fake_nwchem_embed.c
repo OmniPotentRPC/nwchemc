@@ -6,6 +6,27 @@
 #include <stdio.h>
 
 static double g_last_energy_h = -1.0;
+static int g_fail = 0;
+static char g_fail_msg[512];
+
+/* The next energy or gradient returns this text and a nonzero status.
+ * A null or empty message clears that, so a later call succeeds again. */
+void nwchemc_fake_set_error(const char *message) {
+  if (!message || !message[0]) {
+    g_fail = 0;
+    g_fail_msg[0] = '\0';
+    return;
+  }
+  g_fail = 1;
+  snprintf(g_fail_msg, sizeof(g_fail_msg), "%s", message);
+}
+
+static int fail_if_requested(char *errmsg, int errmsg_len) {
+  if (!g_fail)
+    return 0;
+  snprintf(errmsg, (size_t)errmsg_len, "%s", g_fail_msg);
+  return -1;
+}
 
 void nwchemc_embed_init(void) {}
 void nwchemc_embed_finalize(void) {}
@@ -102,6 +123,8 @@ int nwchemc_embed_energy_only(const int *n_atoms, const double *positions_ang,
                               char *errmsg, int errmsg_len) {
   (void)n_atoms; (void)positions_ang; (void)atomic_numbers; (void)charge;
   (void)multiplicity;
+  if (fail_if_requested(errmsg, errmsg_len) != 0)
+    return -1;
   g_last_energy_h = -1.0;
   *energy_h = g_last_energy_h;
   snprintf(errmsg, (size_t)errmsg_len, "ok");
@@ -125,6 +148,8 @@ int nwchemc_embed_energy_grad(const int *n_atoms, const double *positions_ang,
                               double *grad_h_bohr, char *errmsg,
                               int errmsg_len) {
   (void)positions_ang; (void)atomic_numbers; (void)charge; (void)multiplicity;
+  if (fail_if_requested(errmsg, errmsg_len) != 0)
+    return -1;
   int ndof = (*n_atoms) * 3;
   g_last_energy_h = -1.0;
   *energy_h = g_last_energy_h;

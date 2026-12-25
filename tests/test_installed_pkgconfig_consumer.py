@@ -621,6 +621,9 @@ def pkg_config_env(install_prefix):
         # Debian's meson default, such as lib/x86_64-linux-gnu.
         *install_prefix.glob("lib/*/pkgconfig"),
     ]
+    lib = install_prefix / "lib"
+    if lib.is_dir():
+        pkg_dirs.extend(sorted(lib.glob("*/pkgconfig")))
     existing = env.get("PKG_CONFIG_PATH", "")
     paths = [str(path) for path in pkg_dirs]
     if existing:

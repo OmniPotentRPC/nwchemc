@@ -1,0 +1,1 @@
+`multiplicity` now acts with `theory = "scf"` and with the theories that start from it. NWChem's SCF module takes the number of open shells and never received it, so a triplet came back with the energy of the singlet, and a molecule with an odd number of electrons ended the calling process.
