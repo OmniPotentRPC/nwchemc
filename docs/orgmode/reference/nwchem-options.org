@@ -362,7 +362,7 @@ handler names derived from the local NWChem source tree.
 
 | Field | Full deck text | Embed apply path |
 |-------+----------------+------------------|
-| ~wavefunctionType~ | ~<rhf\|uhf\|rohf\|...>~ line in ~scf~ block | RTDB ~scf:scftype~; omitted from embed render |
+| ~wavefunctionType~ | ~rhf~, ~uhf~, ~rohf~ and others in the ~scf~ block | RTDB ~scf:scftype~; omitted from embed render |
 | ~nopen~ | ~nopen <n>~ when ~>=0~ | RTDB ~scf:nopen~; omitted from embed render |
 | ~vectorsInput~ | ~vectors input <path>~ | RTDB ~scf:input vectors~; omitted from embed render |
 | ~vectorsOutput~ | ~vectors output <path>~ | RTDB ~scf:output vectors~; omitted from embed render |
@@ -372,7 +372,7 @@ handler names derived from the local NWChem source tree.
 | ~diis~ / ~diisBas~ / ~maxsub~ | ~diis~ / ~diis <n>~ / ~maxsub <n>~ | ~scf:diis~ / ~diisbas~ / ~maxsub~; omitted from embed render |
 | ~lock~ / ~adapt~ / ~noscf~ | toggle keywords | ~scf:lock~ / ~adapt~ / ~noscf~; omitted from embed render |
 | ~noprint~ | ~noprint~ | Text on full and embed (no single RTDB flag) |
-| ~convergence.mode~ | ~convergence tight\|loose\|default\|energy\|density\|gradient~ | Typed logical card; text on embed (no single RTDB mode key) |
+| ~convergence.mode~ | ~convergence~ with ~tight~, ~loose~, ~default~, ~energy~, ~density~ or ~gradient~ | Typed logical card; text on embed (no single RTDB mode key) |
 | ~semidirect.enabled~ / ~filesize~ / ~memsize~ | ~semidirect [filesize n] [memsize m]~ | Sizes → RTDB ~int2e:filesize~ / ~memsize~ (omit size tokens on embed). ~enabled~ alone (no sizes) emits ~semidirect~ on full and embed (no RTDB for the keyword). ~disabled~ is a no-op. |
 | ~directives~ | Residual unmodeled SCF cards only | True escape hatch (not convergence/semidirect/primary knobs) |
 

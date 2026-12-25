@@ -6,8 +6,24 @@ name = "nwchemc"
 platforms = ["linux-64", "osx-64", "osx-arm64"]
 version = "1.4.0"
 
+[feature.docs]
+platforms = ["linux-64"]
+
+[feature.docs.dependencies]
+doxygen = ">=1.13.2,<2"
+doxyrest = ">=2.1.2,<3"
+emacs = ">=30"
+python = ">=3.12"
+
+[feature.docs.pypi-dependencies]
+meerkat-stats = { git = "https://github.com/TurtleTech-ehf/meerkat", tag = "v0.10.0", extras = ["site"] }
+
+[feature.docs.tasks]
+doxybuild = { cmd = "doxygen Doxyfile_nwchemc.cfg && doxyrest -c doxyrest-config.lua", cwd = "docs/source" }
+docbld = { cmd = "sphinx-build -W --keep-going docs/source docs/build", depends-on = ["doxybuild"] }
+
 [environments]
-docs = { features = ["docs"] }
+docs = { features = ["docs"], no-default-feature = true }
 nwchem-runtime = { features = ["nwchem-runtime"] }
 nwchem-embed = { features = ["nwchem-embed"] }
 
@@ -31,20 +47,6 @@ platforms = ["linux-64"]
 openmpi = ">=4.1,<6"
 make = ">=4"
 git = ">=2,<3"
-
-[feature.docs]
-platforms = ["linux-64"]
-
-[feature.docs.dependencies]
-doxygen = ">=1.13.2,<2"
-doxyrest = ">=2.1.2,<3"
-emacs = ">=30.2,<31"
-pandoc = ">=3.1,<4"
-sphinx = ">=8.0,<9"
-
-[feature.docs.pypi-dependencies]
-shibuya = ">=2026.1.9,<2027"
-sphinx-sitemap = ">=2.9.0,<3"
 
 [tasks]
 test-stub = { cmd = "meson setup build -Dwith_tests=true && meson test -C build --print-errorlogs", description = "Configure and test the stub/parser build" }
@@ -74,22 +76,3 @@ nwchem = ">=7.2.0,<8"
 [feature.nwchem-runtime.tasks.test-nwchem-compare]
 cmd = "python3 tools/compare_nwchem_cli.py --out-dir build/nwchem-cli-ref --require-cli"
 description = "CLI integration tasks with required nwchem on PATH"
-
-[feature.docs.tasks.mkrst]
-cmd = "emacs --batch --load export.el"
-cwd = "docs"
-description = "Export docs/orgmode to docs/source RST"
-
-[feature.docs.tasks.doxybuild]
-cmd = "doxygen Doxyfile_nwchemc.cfg && doxyrest -c doxyrest-config.lua"
-cwd = "docs/source"
-description = "Generate C/Fortran XML and convert it to Sphinx RST"
-
-[feature.docs.tasks.sphinxbld]
-cmd = "sphinx-build -d docs/doctrees docs/source docs/build"
-depends-on = ["mkrst", "doxybuild"]
-description = "Build the Sphinx HTML documentation"
-
-[feature.docs.tasks.docbld]
-depends-on = ["sphinxbld"]
-description = "Build the full documentation site"

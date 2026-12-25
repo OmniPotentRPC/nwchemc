@@ -4,11 +4,13 @@
 
 #+begin_export rst
 .. image:: /_static/logo-light.svg
+   :alt: nwchemc
    :class: light-only
    :width: 460
    :align: center
 
 .. image:: /_static/logo-dark.svg
+   :alt: nwchemc
    :class: dark-only
    :width: 460
    :align: center
