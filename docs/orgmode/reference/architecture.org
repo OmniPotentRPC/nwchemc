@@ -21,6 +21,7 @@
 
 #+begin_export rst
 .. _doxid-nwchemc_8c_source:
+
 #+end_export
 
 ** Embedded NWChem
@@ -32,6 +33,7 @@ or a gradient. The operation list alone cannot answer that question.
 
 #+begin_export rst
 .. _doxid-nwchemc__stub_8c_source:
+
 #+end_export
 
 ** Stub library
