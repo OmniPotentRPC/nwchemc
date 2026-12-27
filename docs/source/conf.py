@@ -51,6 +51,7 @@ html_theme = "shibuya"
 html_static_path = ["_static"]
 html_baseurl = "https://nwchemc.rgoswami.me/"
 sitemap_url_scheme = "{link}"
+sitemap_locales = [None]
 html_extra_path = ["robots.txt", "llms.txt"]
 
 html_theme_options = {
@@ -88,15 +89,15 @@ def _edit_org_source(app, pagename, templatename, context, doctree):
     context["page_source_suffix"] = ".org"
 
 
-def _write_llms_full(app, exception):
+def _write_full_manual(app, exception):
     if exception is not None:
         return
     docs_dir = pathlib.Path(__file__).resolve().parents[1]
     org_dir = docs_dir / "orgmode"
     chunks = []
-    llms_txt = pathlib.Path(__file__).resolve().parent / "llms.txt"
-    if llms_txt.exists():
-        chunks.append(llms_txt.read_text(encoding="utf-8").strip())
+    summary_path = pathlib.Path(__file__).resolve().parent / "llms.txt"
+    if summary_path.exists():
+        chunks.append(summary_path.read_text(encoding="utf-8").strip())
     for org_file in sorted(org_dir.rglob("*.org")):
         rel = org_file.relative_to(org_dir)
         chunks.append(f"\n\n---\n# {rel}\n\n{org_file.read_text(encoding='utf-8').strip()}")
@@ -104,6 +105,34 @@ def _write_llms_full(app, exception):
     out_file.write_text("\n".join(chunks).strip() + "\n", encoding="utf-8")
 
 
+def _manual_preview(app, pagename, templatename, context, doctree):
+    """Give generated reference pages and the manual a shared preview."""
+    import html
+    import re
+
+    from docutils import nodes
+
+    meta = dict(context.get("meta") or {})
+    if not meta.get("cover") and not meta.get("image"):
+        meta["cover"] = html_baseurl + "_static/preview.png"
+    if pagename == "index":
+        meta["description"] = "Call NWChem from C and Fortran, choose the calculation with Cap'n Proto and retrieve energies and gradients for use in rgpot and eOn."
+    elif not meta.get("description"):
+        title = context.get("title") or pagename.rsplit("/", 1)[-1]
+        title = html.unescape(re.sub("<[^>]*>", "", title))
+        meta["description"] = f"{title} in the {project} manual."
+        if doctree is not None:
+            for para in doctree.findall(nodes.paragraph):
+                text = " ".join(para.astext().split())
+                if len(text) >= 45:
+                    if len(text) > 160:
+                        text = text[:157].rsplit(" ", 1)[0] + "..."
+                    meta["description"] = text
+                    break
+    context["meta"] = meta
+
+
 def setup(app):
+    app.connect("html-page-context", _manual_preview, priority=620)
     app.connect("html-page-context", _edit_org_source)
-    app.connect("build-finished", _write_llms_full)
+    app.connect("build-finished", _write_full_manual)
