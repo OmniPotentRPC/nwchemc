@@ -19,6 +19,30 @@
   RTDB, store numeric geometry and library basis records, and evaluate
   gradients and Hessians.
 
+#+begin_export rst
+.. _doxid-nwchemc_8c_source:
+
+#+end_export
+
+** Embedded NWChem
+
+The build selects one implementation of the C interface.
+In the [[https://github.com/OmniPotentRPC/nwchemc/blob/main/src/nwchemc.c][embedded implementation]], ~nwchemc_available()~ asks the Fortran bridge
+whether it can run NWChem. Check the result before requesting an energy
+or a gradient. The operation list alone cannot answer that question.
+
+#+begin_export rst
+.. _doxid-nwchemc__stub_8c_source:
+
+#+end_export
+
+** Stub library
+
+The [[https://github.com/OmniPotentRPC/nwchemc/blob/main/src/nwchemc_stub.c][stub]] exports the same entry points so that a caller can test its
+interface without an NWChem build. Here ~nwchemc_available()~ returns zero.
+For example, ~nwchemc_set_params()~ returns ~-1~ and ~nwchemc_last_error()~
+explains why the calculation is unavailable.
+
 * Parameter Flow
 The ABI receives a byte pointer and byte count.
 ~capn_init_mem()~ opens the flat message, ~capn_getp(capn_root(...))~ obtains
