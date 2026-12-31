@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+import hashlib
+import json
 import os
 import pathlib
 import sys
@@ -101,8 +103,113 @@ def _write_full_manual(app, exception):
     for org_file in sorted(org_dir.rglob("*.org")):
         rel = org_file.relative_to(org_dir)
         chunks.append(f"\n\n---\n# {rel}\n\n{org_file.read_text(encoding='utf-8').strip()}")
-    out_file = pathlib.Path(app.outdir) / "llms-full.txt"
+    out_dir = pathlib.Path(app.outdir)
+    out_file = out_dir / "llms-full.txt"
     out_file.write_text("\n".join(chunks).strip() + "\n", encoding="utf-8")
+
+    base_url = html_baseurl.rstrip("/")
+    link_header = ", ".join(
+        [
+            '</llms.txt>; rel="alternate"; type="text/markdown"',
+            '</llms-full.txt>; rel="alternate"; type="text/markdown"',
+            '</.well-known/agent-skills/index.json>; rel="service-doc"; type="application/json"',
+            '</sitemap.xml>; rel="sitemap"; type="application/xml"',
+        ]
+    )
+    (out_dir / "_headers").write_text(
+        "/*\n"
+        "  Vary: Accept\n"
+        f"  Link: {link_header}\n\n"
+        "/llms.txt\n"
+        "  Content-Type: text/markdown; charset=utf-8\n"
+        "  Access-Control-Allow-Origin: *\n"
+        "  Cache-Control: public, max-age=3600\n\n"
+        "/llms-full.txt\n"
+        "  Content-Type: text/markdown; charset=utf-8\n"
+        "  Access-Control-Allow-Origin: *\n"
+        "  Cache-Control: public, max-age=3600\n\n"
+        "/.well-known/agent-skills/index.json\n"
+        "  Content-Type: application/json; charset=utf-8\n"
+        "  Access-Control-Allow-Origin: *\n"
+        "  Cache-Control: public, max-age=3600\n\n"
+        "/.well-known/agent-skills/nwchemc/SKILL.md\n"
+        "  Content-Type: text/markdown; charset=utf-8\n"
+        "  Access-Control-Allow-Origin: *\n"
+        "  Cache-Control: public, max-age=3600\n\n"
+        "/.well-known/security.txt\n"
+        "  Content-Type: text/plain; charset=utf-8\n"
+        "  Access-Control-Allow-Origin: *\n"
+        "  Cache-Control: public, max-age=3600\n",
+        encoding="utf-8",
+    )
+    skill_slug = "nwchemc"
+    skill_desc = (
+        "Look up nwchemc C and Fortran embedding APIs, Cap'n Proto request schemas, "
+        "and energy/gradient workflows for rgpot and eOn."
+    )
+    skill_md = "\n".join(
+        [
+            "---",
+            f"name: {skill_slug}",
+            f"description: {skill_desc}",
+            "version: 1.0.0",
+            "---",
+            "",
+            "# nwchemc Guide",
+            "",
+            "Use this skill when calling NWChem from C or Fortran through nwchemc and Cap'n Proto schemas.",
+            "",
+            "## Discovery endpoints",
+            "",
+            f"- Concise guide: `{base_url}/llms.txt`",
+            f"- Full manual: `{base_url}/llms-full.txt`",
+            f"- Security contact (RFC 9116): `{base_url}/.well-known/security.txt`",
+            f"- XML sitemap: `{base_url}/sitemap.xml`",
+            "",
+            "## Content negotiation",
+            "",
+            f"Request public pages on `{base_url}/` with `Accept: text/markdown` to receive Markdown with `x-markdown-tokens`, `Vary: Accept`, `Content-Signal`, and RFC 8288 `Link` headers.",
+            "",
+        ]
+    )
+    skills_dir = out_dir / ".well-known" / "agent-skills"
+    skill_dir = skills_dir / skill_slug
+    skill_dir.mkdir(parents=True, exist_ok=True)
+    skill_path = skill_dir / "SKILL.md"
+    skill_path.write_text(skill_md, encoding="utf-8")
+    digest = hashlib.sha256(skill_path.read_bytes()).hexdigest()
+    (skills_dir / "index.json").write_text(
+        json.dumps(
+            {
+                "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+                "skills": [
+                    {
+                        "name": skill_slug,
+                        "type": "skill-md",
+                        "description": skill_desc,
+                        "url": f"{base_url}/.well-known/agent-skills/{skill_slug}/SKILL.md",
+                        "digest": f"sha256:{digest}",
+                    }
+                ],
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (out_dir / ".well-known" / "security.txt").write_text(
+        "\n".join(
+            [
+                "Contact: mailto:rgoswami@ieee.org",
+                "Expires: 2027-12-31T23:59:59.000Z",
+                "Preferred-Languages: en",
+                f"Canonical: {base_url}/.well-known/security.txt",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
 
 
 def _manual_preview(app, pagename, templatename, context, doctree):
