@@ -1,7 +1,7 @@
 #+TITLE: Contributing
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:t
 
-* Development Checks
+* Development checks
 Run the default parser and stub checks before changing the ABI or schema:
 
 #+begin_src bash
@@ -9,9 +9,8 @@ meson setup build -Dwith_tests=true
 meson test -C build --print-errorlogs
 #+end_src
 
-For a configured NWChem tree, run the real embed checks with the same build
-shape used by the target NWChem archives. Many NWChem trees provide non-PIC
-static archives, so the static Meson build is the first path to try:
+Many NWChem trees provide non-PIC static archives. Start with a static Meson
+build for the real embed checks:
 
 #+begin_src bash
 export NWCHEM_TOP=/path/to/nwchem
@@ -26,9 +25,9 @@ meson compile -C build-nwchem
 meson test -C build-nwchem --print-errorlogs
 #+end_src
 
-If the selected NWChem target requires an MPI launcher for in-process tests,
-configure the launch rank count. The ~OMPI_MCA_*~ variables are Open MPI
-transport controls and are only needed on hosts that require them:
+When that NWChem tree requires a Message Passing Interface (MPI) launcher for
+in-process tests, configure the launch rank count. The ~OMPI_MCA_*~ variables
+are Open MPI transport controls and are only needed on hosts that require them:
 
 #+begin_src bash
 meson setup build-nwchem-mpi \
@@ -54,14 +53,14 @@ python3 tools/compare_nwchem_cli.py \
 
 * Documentation
 Documentation source lives under ~docs/orgmode~.
-The docs build exports orgmode to RST, runs Doxygen over the C/Fortran surface,
-converts XML through doxyrest, and builds Sphinx HTML.
+The docs build exports orgmode to Restructured Text (RST), runs Doxygen over the
+C/Fortran surface, converts XML through doxyrest, and builds Sphinx HTML.
 
 #+begin_src bash
 pixi run -e docs docbld
 #+end_src
 
-* Release Process
+* Release process
 #+begin_export rst
 .. toctree::
    :maxdepth: 2

@@ -1,4 +1,4 @@
-# nwchemc
+# `nwchemc`
 
 Stable C ABI for embedding NWChem from language-neutral Cap'n Proto
 `PotentialConfig`, `NWChemParams`, `ForceInput`, and `PotentialResult`
@@ -6,16 +6,17 @@ messages.
 
 `nwchemc` builds `libnwchemc.so` from a C ABI layer, modern Fortran
 `iso_c_binding` / `iso_fortran_env` bridge code, and the legacy NWChem embed
-entry points required for RTDB, geometry, basis, energy, gradient, Hessian,
-dipole, polarizability, quadrupole, stress, optimization, and frequency calls.
+entry points required for run-time database (RTDB), geometry, basis, energy,
+gradient, Hessian, dipole, polarizability, quadrupole, stress, optimization,
+and frequency calls.
 
 ## Documentation & integration status
 
-- **rgpot integration guide & release gate:** [`docs/orgmode/reference/rgpot-integration.org`](docs/orgmode/reference/rgpot-integration.org)
+- **rgpot integration guide & release checklist:** [`docs/orgmode/reference/rgpot-integration.org`](docs/orgmode/reference/rgpot-integration.org)
 - **rgpot release status & RTDB stanza ledger:** [`docs/orgmode/reference/rgpot-release-status.org`](docs/orgmode/reference/rgpot-release-status.org)
 - **Quickstart & reference docs:** [`docs/orgmode/index.org`](docs/orgmode/index.org)
 
-## rgpot integration contract
+## Integration contract for `rgpot`
 
 The short form is `PotentialConfig.nwchem + ForceInput -> PotentialResult`.
 rgpot should allocate the result buffer from the serialized `ForceInput`, then
@@ -40,15 +41,15 @@ serialized messages. Method-specific calls such as
 a narrower result carrier; frequency carriers include
 `PotentialResult.normalModes`, projected vibrational fields, and frequency
 thermochemistry scalar fields. See `docs/orgmode/reference/rgpot-integration.org` for the
-merge/pr release gate, supported operation matrix, real-NWChem probes, and the
-NWPW stress probe.
+merge and pull-request release checklist, supported operation matrix,
+real-NWChem probes, and the NWChem Plane-Wave (NWPW) stress probe.
 
 ## Build
 
 ### Stub and parser build
 
-This path does not link NWChem. It builds the C ABI stub, Cap'n Proto parser,
-feature inventory, and cmocka tests.
+This path compiles only the C ABI stub, Cap'n Proto parser, feature inventory,
+and cmocka tests, leaving NWChem unlinked.
 
 ```bash
 meson setup build -Dwith_tests=true
@@ -56,8 +57,8 @@ meson compile -C build
 meson test -C build --print-errorlogs
 ```
 
-The pixi environment provides cmocka, Cap'n Proto, Meson, and the lint/test
-tools used by the normal developer loop:
+The pixi environment installs cmocka, Cap'n Proto, Meson, and the developer
+lint and test commands:
 
 ```bash
 pixi run test-stub
@@ -97,8 +98,8 @@ export NWCHEM_TARGET=LINUX64
 make -C "$NWCHEM_TOP/src" stubs.o
 ```
 
-Many NWChem builds provide non-PIC static archives. In that case, build
-`nwchemc` as a static library and link the real tests as executables:
+Many NWChem builds provide static archives without position-independent code (PIC). In that case, build `nwchemc` as a static library and link the real
+tests as executables:
 
 ```bash
 meson setup build-nwchem \
@@ -111,9 +112,10 @@ meson compile -C build-nwchem
 meson test -C build-nwchem --print-errorlogs
 ```
 
-If the NWChem build requires an MPI launch even for small in-process tests, set
-the real-test rank count at configure time. The `OMPI_MCA_*` variables are
-Open MPI transport controls and are only needed on hosts that require them:
+If the NWChem build requires a Message Passing Interface (MPI) launch even for
+small in-process tests, set the real-test rank count at configure time. The
+`OMPI_MCA_*` variables are Open MPI transport controls and are only needed on
+hosts that require them:
 
 ```bash
 meson setup build-nwchem \
@@ -150,10 +152,10 @@ pkg-config --static --libs nwchemc
 
 The real-NWChem Meson suite registers `nwchem-installed-cmake-consumer` when
 CMake is available and `nwchem-installed-pkgconfig-consumer` when Meson and
-pkg-config are available. Those tests configure package builds of `nwchemc`,
-install them to scratch prefixes, build separate consumers through
-`find_package(nwchemc CONFIG REQUIRED)` and `pkg-config --cflags --libs
-nwchemc`, and run them with the configured MPI rank count.
+pkg-config are available. Each test builds and installs `nwchemc` into a
+scratch prefix. It then compiles a separate consumer via
+`find_package(nwchemc CONFIG REQUIRED)` or `pkg-config --cflags --libs nwchemc`
+and runs that consumer with the configured MPI rank count.
 
 The build reads `NW_MODULE_LIBS` from `nwchem_config.h`, GA linker flags from
 `ga-config`, and optional support archives from the NWChem library directory.
@@ -208,7 +210,7 @@ python3 tools/compare_nwchem_cli.py \
   --require-embed
 ```
 
-CLI-vs-embed comparison when both legs need an MPI launcher:
+CLI-vs-embed comparison when both the CLI and embed runs need an MPI launcher:
 
 ```bash
 python3 tools/compare_nwchem_cli.py \
@@ -226,24 +228,25 @@ writes `NWCHEMC_COMPARE_JSON` through real C ABI probes (`test_nwchem_energy_for
 `test_nwchem_postscf_energy`, `test_nwchem_optimize_freq`,
 `test_nwchem_primary_props`) so the report captures embedded primary observables
 (energy, gradient/forces, optimize positions, frequency magnitudes, dipole,
-quadrupole, Hessian via the CLI `.hess` file)—not a reimplementation.
+quadrupole, and Hessian via the CLI `.hess` file), directly from the linked
+library.
 
 `tests/integration/task_matrix.json` declares `embed_compare` rows, Meson probe
 names, and tolerances. Polarizability is embed-proven with a non-trivial
-magnitude gate (`nwchemc_polarizability`) but is not inventively parsed from
-energy-only CLI logs. Authoritative embed-vs-CLI runs use a real NWChem embed
-build and CLI on the same host; a run of the CLI alone does not show embed
-parity. Conda-forge `nwchem` is a
-runtime executable prefix and is not interchangeable with `-Dnwchem_root` embed
-trees. Stress requires an NWChem tree linked with NWPW/PSPW.
+magnitude check (`nwchemc_polarizability`) and stays separate from energy-only
+CLI logs. Authoritative embed-vs-CLI runs use a real NWChem embed build and CLI
+on the same host; running the CLI alone verifies only the standalone
+executable. Conda-forge `nwchem` is a runtime executable prefix rather than a
+`-Dnwchem_root` embed tree. Stress requires an NWChem tree linked with NWPW and
+Pseudopotential Plane-Wave (PSPW) modules.
 
-Integration/CI: `.github/workflows/ci.yml` runs the stub/cmocka/debug smoke
-path and optional CLI comparison. CI does not provide an NWChem embed build
-tree by default.
+Integration/CI: `.github/workflows/ci.yml` runs the stub, cmocka, and debug
+smoke path plus optional CLI comparison. Default CI runs without an NWChem
+embed build tree.
 
-Lint hooks live in `prek.toml` (`prek install` for commit hooks). Lychee scope
-is controlled by `.lychee.toml`. Coverage tracks instrumentable in-tree C from
-the stub/parser/cmocka suites; real embed coverage needs an NWChem build tree.
+Commit hooks live in `prek.toml` (install with `prek install`), and
+`.lychee.toml` sets link-check scope. Coverage tracks in-tree C under the stub,
+parser, and cmocka suites; real embed coverage needs an NWChem build tree.
 
 ## Feature inventory and C driver
 
@@ -253,24 +256,24 @@ public `nwchemc_*` ABI entrypoint is interned in
 `include/nwchemc_features.h` / `src/nwchemc_features.c`. Regenerate with
 `pixi run inventory-gen`; cross-check with `pixi run inventory-check`.
 
-`tools/nwchemc_feature_driver.c` exercises interned classes through shipped
+`tools/nwchemc_feature_driver.c` exercises interned classes through public
 entry points (inventory/validate/stub-abi/params/all). Meson registers it under
 the `cmocka` / `inventory` / `drivers` suites. Params mode needs a flat
 `NWChemParams` fixture (`NWCHEMC_PARSER_FIXTURE` or argv[2]).
 
-`nwchemc_hessian()` fills a dense row-major Cartesian Hessian in
-Hartree/Bohr^2. It accepts the same `NWChemParams` Cap'n Proto message as the
-energy/gradient call.
+Beyond energy and forces, these entry points expose higher-order properties
+from the same `NWChemParams` message. `nwchemc_hessian()` fills a dense
+row-major Cartesian Hessian in Hartree/Bohr^2.
 `nwchemc_dipole()` fills a three-element total dipole vector in atomic units and
 returns the associated total energy in `NWChemCResult.energy_h`.
 `nwchemc_polarizability()` fills the 12-element NWChem `aoresponse:alpha`
 vector in atomic units and returns the associated total energy in
 `NWChemCResult.energy_h`.
-`nwchemc_stress()` fills a row-major 3x3 stress tensor in NWChem atomic stress
-units and returns the associated total energy in `NWChemCResult.energy_h` when
-available.
+`nwchemc_stress()` fills a row-major 3-by-3 stress tensor in NWChem atomic
+stress units and returns the associated total energy in
+`NWChemCResult.energy_h` when available.
 
-## Cap'n Proto C
+## Vendored `capnp-c` runtime
 
 The build vendors the MIT-licensed `capnp-c` runtime and compiler plugin. Meson
 builds `capnpc-c`, generates C bindings for `schema/Potentials.capnp`, and

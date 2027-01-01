@@ -1,4 +1,4 @@
-#+TITLE: nwchemc
+#+TITLE: ~nwchemc~
 #+AUTHOR: [[https://rgoswami.me][Rohit Goswami]]
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:t
 
@@ -21,18 +21,19 @@ Callers pass an unpacked flat Cap'n Proto message whose root is
 ~NWChemParams~.
 The runtime reads that message through generated ~capnp-c~ bindings and
 applies the resulting method configuration to a Fortran bridge around NWChem's
-RTDB, geometry, basis, and primary calculation entry points: energy, gradient,
-forces, Hessian, dipole, polarizability, quadrupole, optimize, frequencies, and
-stress (when the linked NWChem tree includes NWPW/PSPW).
+run-time database (RTDB), geometry, basis, and primary calculation entry points:
+energy, gradient, forces, Hessian, dipole, polarizability, quadrupole, optimize,
+frequencies, and stress (when the linked NWChem tree includes
+NWChem Plane-Wave (NWPW) and Pseudopotential Plane-Wave (PSPW) modules).
 
 Every ~NWChemModuleName~, input stanza kind, top-level ~NWChemParams~ field, and
 public ABI entrypoint is interned in ~schema/inventory/nwchem_features.json~
 with a C query table (~include/nwchemc_features.h~, ~src/nwchemc_features.c~).
 Regenerate with ~pixi run inventory-gen~; validate with ~pixi run inventory-check~.
-The configuration contract is split between typed stanzas and the ~raw~, ~set~,
-and ~custom~ escape hatches documented in the NWChem option mapping reference.
+Configuration splits between typed stanzas and the ~raw~, ~set~, and ~custom~
+escape hatches documented in the NWChem option mapping reference.
 
-Use the stub/parser path for ABI and schema work that does not need NWChem:
+Use the stub/parser path for ABI and schema work independent of NWChem:
 
 #+begin_src bash
 git clone https://github.com/OmniPotentRPC/nwchemc.git
@@ -85,6 +86,6 @@ and ~lib/$NWCHEM_TARGET~.
 #+end_export
 
 * License
-~nwchemc~ is MIT licensed.
+~nwchemc~ uses the ~MIT~ license.
 The linked NWChem distribution has its own upstream license and build
 requirements.
