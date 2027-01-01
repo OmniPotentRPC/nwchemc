@@ -118,28 +118,58 @@ def _write_full_manual(app, exception):
     )
     (out_dir / "_headers").write_text(
         "/*\n"
+        "  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload\n"
+        "  X-Content-Type-Options: nosniff\n"
+        "  Referrer-Policy: strict-origin-when-cross-origin\n"
+        "  Cross-Origin-Opener-Policy: same-origin\n"
+        "  Cross-Origin-Resource-Policy: same-origin\n"
+        "  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()\n"
+        "  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://antics-api.turtletech.us; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://antics-api.turtletech.us; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'\n"
+        "  Content-Signal: ai-train=yes, search=yes, ai-input=yes\n"
+        "  No-Vary-Search: params\n"
         "  Vary: Accept\n"
         f"  Link: {link_header}\n\n"
         "/llms.txt\n"
         "  Content-Type: text/markdown; charset=utf-8\n"
         "  Access-Control-Allow-Origin: *\n"
+        "  Cross-Origin-Resource-Policy: cross-origin\n"
         "  Cache-Control: public, max-age=3600\n\n"
         "/llms-full.txt\n"
         "  Content-Type: text/markdown; charset=utf-8\n"
         "  Access-Control-Allow-Origin: *\n"
+        "  Cross-Origin-Resource-Policy: cross-origin\n"
         "  Cache-Control: public, max-age=3600\n\n"
         "/.well-known/agent-skills/index.json\n"
         "  Content-Type: application/json; charset=utf-8\n"
         "  Access-Control-Allow-Origin: *\n"
+        "  Cross-Origin-Resource-Policy: cross-origin\n"
         "  Cache-Control: public, max-age=3600\n\n"
         "/.well-known/agent-skills/nwchemc/SKILL.md\n"
         "  Content-Type: text/markdown; charset=utf-8\n"
         "  Access-Control-Allow-Origin: *\n"
+        "  Cross-Origin-Resource-Policy: cross-origin\n"
         "  Cache-Control: public, max-age=3600\n\n"
         "/.well-known/security.txt\n"
         "  Content-Type: text/plain; charset=utf-8\n"
         "  Access-Control-Allow-Origin: *\n"
+        "  Cross-Origin-Resource-Policy: cross-origin\n"
         "  Cache-Control: public, max-age=3600\n",
+        encoding="utf-8",
+    )
+    (out_dir / "_routes.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "include": ["/", "/index.html", "/.well-known/*"],
+                "exclude": [
+                    "/.well-known/security.txt",
+                    "/.well-known/api-catalog",
+                    "/.well-known/agent-skills/*",
+                ],
+            },
+            indent=2,
+        )
+        + "\n",
         encoding="utf-8",
     )
     skill_slug = "nwchemc"
@@ -199,15 +229,22 @@ def _write_full_manual(app, exception):
         encoding="utf-8",
     )
     (out_dir / ".well-known" / "security.txt").write_text(
-        "\n".join(
-            [
-                "Contact: mailto:rgoswami@ieee.org",
-                "Expires: 2027-12-31T23:59:59.000Z",
-                "Preferred-Languages: en",
-                f"Canonical: {base_url}/.well-known/security.txt",
-                "",
-            ]
-        ),
+        "-----BEGIN PGP SIGNED MESSAGE-----\n"
+        "Hash: SHA512\n"
+        "\n"
+        "Contact: mailto:rgoswami@ieee.org\n"
+        "Expires: 2027-12-31T23:59:59Z\n"
+        "Encryption: openpgp4fpr:74b1f67d8e43a94a755407689ccce36402cb49a6\n"
+        "Preferred-Languages: en\n"
+        "Canonical: https://nwchemc.rgoswami.me/.well-known/security.txt\n"
+        "\n"
+        "-----BEGIN PGP SIGNATURE-----\n"
+        "\n"
+        "iHUEARYKAB0WIQTLWnIjE7Jxfx+YNxaG0nKo6W94UwUCazcYogAKCRCG0nKo6W94\n"
+        "U3UTAQCCaHX6M5HnM7uNIvqZF2ki0ymA0WQjksJx8OIRXy+h5AEA13R8DrZT1ss5\n"
+        "BsaWVAMLZSEhlA1nML3sFxGlpEiG1Ac=\n"
+        "=GKXx\n"
+        "-----END PGP SIGNATURE-----\n",
         encoding="utf-8",
     )
 
