@@ -13,11 +13,11 @@
 - ~src/nwchemc.c~ applies persistent session parameters to the embed bridge and
   calls the energy, gradient, force, Hessian, property, stress, optimization,
   or frequency entry point.
-- ~src/nwchem_embed_c_api.f90~ is the ISO C binding layer and saved NWChem
-  runtime configuration.
+- ~src/nwchem_embed_c_api.f90~ is the International Organization for Standardization (ISO) C
+  binding layer and saved NWChem runtime configuration.
 - ~src/nwchem_embed_legacy.F~ calls the fixed-form NWChem routines that set up
-  RTDB, store numeric geometry and library basis records, and evaluate
-  gradients and Hessians.
+  the run-time database (RTDB), store numeric geometry and library basis
+  records, and evaluate gradients and Hessians.
 
 #+begin_export rst
 .. _doxid-nwchemc_8c_source:
@@ -29,7 +29,7 @@
 The build selects one implementation of the C interface.
 In the [[https://github.com/OmniPotentRPC/nwchemc/blob/main/src/nwchemc.c][embedded implementation]], ~nwchemc_available()~ asks the Fortran bridge
 whether it can run NWChem. Check the result before requesting an energy
-or a gradient. The operation list alone cannot answer that question.
+or a gradient. The operation list alone leaves availability unknown.
 
 #+begin_export rst
 .. _doxid-nwchemc__stub_8c_source:
@@ -43,27 +43,28 @@ interface without an NWChem build. Here ~nwchemc_available()~ returns zero.
 For example, ~nwchemc_set_params()~ returns ~-1~ and ~nwchemc_last_error()~
 explains why the calculation is unavailable.
 
-* Parameter Flow
+* Parameter flow
 The ABI receives a byte pointer and byte count.
 ~capn_init_mem()~ opens the flat message, ~capn_getp(capn_root(...))~ obtains
 the generated ~NWChemParams_ptr~, and generated ~read_NWChemParams()~ calls are
 used only as short-lived C views while the arena is alive.
 Session ~ForceInput~ calls use the same pattern for generated roots.
 
-There is no persistent copy of the Cap'n Proto parameter tree in the C runtime.
+The C runtime keeps no persistent copy of the Cap'n Proto parameter tree.
 The embed bridge stores the small Fortran strings and scalar values it needs to
 evaluate repeated calls.
-Coordinates, atomic numbers, charge, multiplicity, method, task state, and the
-selected library basis are written through NWChem RTDB-facing APIs. Structured
-SCF scalars such as ~maxiter~, ~thresh~, and ~tol2e~, plus driver ~maxiter~
-and convergence tolerance controls, are also promoted from Cap'n Proto stanzas
-into direct RTDB writes for embed calculations.
+NWChem RTDB-facing APIs store coordinates, atomic numbers, charge,
+multiplicity, method, task state, and the selected library basis. Embed
+calculations promote structured self-consistent field (SCF) scalars directly to
+RTDB writes: ~maxiter~, ~thresh~, ~tol2e~, driver ~maxiter~, and convergence
+tolerance controls.
 NWChem input parsing is reserved for caller-provided free-form stanzas whose
 grammar is intentionally upstream NWChem input text.
 
-* Long-Running Sessions
+* Long-running sessions
 ~nwchemc_session_create()~ applies an ~NWChemParams~ message once and keeps the
 NWChem runtime state inside the session.
+The session entry points accept serialized ~ForceInput~ messages:
 ~nwchemc_session_calculate_forces()~,
 ~nwchemc_session_calculate_gradient()~,
 ~nwchemc_session_calculate_energy()~,
@@ -72,16 +73,16 @@ NWChem runtime state inside the session.
 ~nwchemc_session_calculate_dipole()~,
 ~nwchemc_session_calculate_polarizability()~,
 ~nwchemc_session_calculate_quadrupole()~,
-~nwchemc_session_reset_topology()~,
 ~nwchemc_session_calculate_stress()~,
 ~nwchemc_session_calculate_optimize()~, and
-~nwchemc_session_calculate_frequencies()~ accept serialized ~ForceInput~
-messages, so molecular dynamics, optimizers, stress probes, vibrational
-workflows, and socket-style drivers can update coordinates and the periodic
-cell without rebuilding the full configuration carrier. The result-carrier
-entry points write unpacked flat ~PotentialResult~ messages for RPC callers and
-report the exact byte count required before an NWChem evaluation when the
-caller's buffer is too small.
+~nwchemc_session_calculate_frequencies()~ (paired with
+~nwchemc_session_reset_topology()~). Molecular dynamics, optimizers, stress
+probes, vibrational workflows, and socket-style drivers can therefore update
+coordinates and the periodic cell without rebuilding the full configuration
+carrier. The result-carrier entry points write unpacked flat ~PotentialResult~
+messages for Remote Procedure Call (RPC) callers and report the exact byte
+count required before an NWChem evaluation when the caller's buffer is too
+small.
 ~nwchemc_potential_result_size_for_force_input()~ exposes the same size
 calculation without touching the NWChem runtime, which lets long-running loops
 allocate or grow the result buffer from the per-step ~ForceInput~ alone.
@@ -94,16 +95,14 @@ path and keeps the native derivative sign.
 ~nwchemc_calculate_energy()~ provides the matching one-shot energy-only path.
 ~nwchemc_hessian_result_size_for_force_input()~ does the same for
 ~PotentialResult.hessian~.
-Dipole, polarizability, and quadrupole result-size helpers validate the same
-~ForceInput~ carrier and return the fixed property result sizes for
+Property sizing helpers validate ~ForceInput~ and return fixed byte counts for
 ~PotentialResult.dipole~, ~PotentialResult.polarizability~, and
-~PotentialResult.quadrupole~.
-~nwchemc_stress_result_size_for_force_input()~ validates the same carrier and
-returns the fixed stress result size for ~PotentialResult.stress~.
-Optimization and frequency result-size helpers validate the same ~ForceInput~
-carrier and return per-degree-of-freedom sizes for
-~PotentialResult.optimizedPos~, ~PotentialResult.frequencies~, and
-~PotentialResult.intensities~.
+~PotentialResult.quadrupole~. Likewise,
+~nwchemc_stress_result_size_for_force_input()~ reports the fixed byte count for
+~PotentialResult.stress~. For ~PotentialResult.optimizedPos~,
+~PotentialResult.frequencies~, and ~PotentialResult.intensities~, the
+optimization and frequency sizing helpers compute per-degree-of-freedom buffer
+capacities.
 ~nwchemc_calculate_result()~ creates a temporary session for callers with a
 single step and performs the same output-size check before NWChem
 configuration or evaluation.
@@ -113,7 +112,7 @@ atomic-number list as the session topology. Session calls reject later
 ~ForceInput~ or raw C-array evaluations with a different topology before
 calling the embed bridge. This matches the long-running NWChem socket model:
 the configuration and topology stay fixed while coordinates, units, and cell
-vectors vary step by step. Serialized ~ForceInput~ calls can also set
+vectors vary on each step. Serialized ~ForceInput~ calls can also set
 per-step charge or spin multiplicity overrides; raw C-array session calls keep
 the values installed by ~NWChemParams~. ~nwchemc_session_set_params~ may
 replace the configuration before any topology has been accepted. After the
@@ -121,7 +120,8 @@ first accepted evaluation, parameter replacement is rejected; callers create a
 separate session for a new configuration.
 
 The C layer keeps reusable numeric scratch for per-step positions and atomic
-numbers. It does not introduce a second configuration struct. ~ForceInput.pos~
+numbers, reusing the serialized Cap'n Proto message instead of introducing a
+second configuration struct. ~ForceInput.pos~
 and ~ForceInput.box~ are copied from the Cap'n Proto message into contiguous C
 arrays with explicit unit conversion, then handed to the Fortran bridge.
 Per-step electronic-state overrides are held as temporary session state only
@@ -144,7 +144,7 @@ uses atomic units.
 Native C buffers keep NWChem units for callers that want direct numerical
 storage.
 
-* RPC Operation Surface
+* RPC operation surface
 The ~Potential~ Cap'n Proto interface keeps ~calculate~ as the compatibility
 energy/forces method. Explicit operation methods expose the same calculation
 families as the C ABI:
@@ -163,12 +163,12 @@ families as the C ABI:
   ~PotentialResult.intensities~.
 
 ~configure~ accepts ~PotentialConfig~ and installs persistent backend state such
-as ~NWChemParams~, including structured basis, pseudopotential, NWPW, and RTDB
-direct settings. Geometry, cell vectors, units, and per-step charge or spin
-multiplicity remain in ~ForceInput~.
+as ~NWChemParams~, including structured basis, pseudopotential,
+NWChem Plane-Wave (NWPW), and RTDB direct settings. Geometry, cell vectors,
+units, and per-step charge or spin multiplicity remain in ~ForceInput~.
 
 The Fortran bridge stores geometry through NWChem geometry routines. When
-~ForceInput.box~ is present, the row-major 3x3 cell vectors are converted to
+~ForceInput.box~ is present, the row-major 3-by-3 cell vectors are converted to
 Bohr and applied with ~geom_amatrix_set~, ~geom_isystype_set(3)~, and
 ~geom_P1_set~ before the task call. That keeps the structured path numeric for
 geometry and cell data while leaving free-form text available for NWChem grammar
@@ -176,10 +176,10 @@ that lacks a stable direct entry point.
 
 SCF scalar controls use the same direct path. ~NWChemScfStanza.maxiter~,
 ~thresh~, and ~tol2e~ are extracted from the Cap'n Proto tree and written as
-~scf:maxiter~, ~scf:thresh~, and ~scf:tol2e~ for SCF calculations. For DFT
-calculations, the promoted fields that have DFT keys are written as
-~dft:iterations~ and ~dft:tol2e~, with ~scf:thresh~ preserved for shared
-convergence code.
+~scf:maxiter~, ~scf:thresh~, and ~scf:tol2e~ for SCF calculations. For
+density functional theory (DFT) calculations, the promoted fields that have DFT
+keys are written as ~dft:iterations~ and ~dft:tol2e~, with ~scf:thresh~
+preserved for shared convergence code.
 
 Driver scalar controls follow the same rule for confirmed keys.
 ~NWChemDriverStanza.maxiter~ is extracted from the Cap'n Proto tree and written
@@ -192,13 +192,14 @@ writes the same four RTDB keys directly, with explicit values overriding
 preset defaults. Driver fields without direct coverage stay in the rendered
 driver block.
 
-* MPI And Finalization
-The embed layer records whether it owns the MPI/GA runtime.
-~nwchemc_finalize()~ tears down that owned runtime through the legacy bridge.
-When the process already runs under MPI, the MPI test path verifies that the
-same ABI call works under ~mpirun -np 2~.
+* Finalization and parallel runtime
+The embed layer records whether it manages the Message Passing Interface (MPI)
+and Global Arrays runtime.
+~nwchemc_finalize()~ tears down that runtime through the legacy bridge when
+owned. When the process already runs under MPI, the MPI test path verifies that
+the same ABI call works under ~mpirun -np 2~.
 
-* Build Systems
+* Build systems
 Meson is the primary build.
 CMake builds the same capnp-c generation path, stub/parser tests, optional
 real NWChem library, install targets, cmocka C tests, and CTest real embed
@@ -207,13 +208,13 @@ when the selected NWChem target requires an MPI runtime.
 The release metadata keeps Meson, CMake, pixi, and changelog versions in
 lockstep.
 
-* NWChem Root Model
+* NWChem root model
 Embed mode links NWChem in-process and therefore validates the root path as a
 build-tree layout. The required artifacts include ~src/config/nwchem_config.h~,
 ~src/tools/install/bin/ga-config~, ~src/stubs.o~, the source include
 directories, Global Arrays install directories, and ~lib/$NWCHEM_TARGET~.
 
 A package-manager runtime prefix with ~bin/nwchem~, ~lib~, and
-~share/nwchem~ is a different shape. It can support an executable backend, but
-it does not provide the metadata and object files that the direct C ABI uses for
-the in-process embed library.
+~share/nwchem~ is a different shape. It supports an executable backend while
+omitting the metadata and object files required by the direct C ABI for the
+in-process embed library.

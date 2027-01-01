@@ -41,20 +41,19 @@ binding that writes the standard flat stream format.
 * When a calculation fails
 NWChem treats some errors as fatal and calls ~errquit~. Inside a library
 entry that call returns to the entry, the result has ~ok = 0~, and the
-message is the text NWChem printed. The next geometry can then be evaluated.
-Leaving the Fortran frames is done with ~longjmp~, which the Fortran
-standard leaves undefined: the library records the memory-stack mark and the
-global arrays after startup and puts both back, then closes and deletes the
-files of the failed calculation and reopens the database. It refuses further
-evaluations, and does not enter NWChem again, when that state cannot be put
-back. That is more than one MPI rank, an error inside an OpenMP region, or
-an error while NWChem is starting. ~ga_error~ reached from Global Arrays,
-and a signal such as ~SIGSEGV~, still end the process. A caller that has to
-survive those runs the engine in a process of its own. There is no switch
-that restores the old abort.
+message carries the text NWChem printed. The next geometry can then run.
+Leaving the Fortran frames uses ~longjmp~, which the Fortran standard leaves
+undefined. The library records the memory-stack mark and global arrays after
+startup, restores both after an error, closes and deletes failed files, and
+reopens the database. Further evaluations fail without re-entering NWChem when
+state restoration is impossible, including with more than one Message Passing
+Interface (MPI) rank, an error inside an OpenMP region, or an error during
+NWChem startup. ~ga_error~ reached from Global Arrays and a signal such as
+~SIGSEGV~ still end the process. A caller that must survive those runs the
+engine in a process of its own. No switch restores the old abort.
 
-* Build and Verification
-A real embed build needs an NWChem source/build tree, not only the ~nwchem~
+* Build and verification
+A real embed build requires an NWChem source/build tree alongside the ~nwchem~
 runtime executable. ~-Dnwchem_root~ must point at the tree that provides the
 configuration header, Global Arrays configuration helper, NWChem object files,
 source include directories, and static archives:
@@ -87,9 +86,10 @@ meson compile -C build-nwchem
 meson test -C build-nwchem --print-errorlogs
 #+end_src
 
-If the selected NWChem build requires an MPI launcher for in-process tests, set
-the test rank count at configure time. The ~OMPI_MCA_*~ variables are Open MPI
-transport controls and are only needed on hosts that require them:
+If the selected NWChem build requires a Message Passing Interface (MPI)
+launcher for in-process tests, set the test rank count at configure time. The
+~OMPI_MCA_*~ variables are Open MPI transport controls and are only needed on
+hosts that require them:
 
 #+begin_src bash
 meson setup build-nwchem \
@@ -136,17 +136,19 @@ The comparison report is written as ~nwchem_compare_report.txt~ and
 ~nwchem_compare_report.json~ in the selected output directory. The embed leg
 writes ~NWCHEMC_COMPARE_JSON~ through real C ABI test binaries (~energy/forces~,
 ~optimize/frequencies~, ~primary_props~ for dipole/quadrupole/Hessian) so the
-report captures embedded primary observables, not a reimplementation.
+report captures embedded primary observables directly from the linked library.
 
-~tests/integration/task_matrix.json~ declares ~embed_compare~ rows and
-tolerances. Polarizability is embed-proven (~nwchemc_polarizability~ with a
-non-trivial magnitude gate) but is not CLI-compared unless NWChem prints
-aoresponse data the parser can read honestly. ~nwchemc_stress~ requires an
-NWChem embed tree linked with NWPW/PSPW modules; smallqm-style exclusions that
-omit ~nwpw~ cannot exercise stress. Conda-forge ~nwchem~ is a runtime
-executable prefix and is not interchangeable with ~-Dnwchem_root~ embed trees.
+The comparison matrix in ~tests/integration/task_matrix.json~ declares
+~embed_compare~ rows and tolerances for those observables. Polarizability is
+embed-proven (~nwchemc_polarizability~ with a non-trivial magnitude check) and
+stays outside CLI comparison unless NWChem prints parseable aoresponse output.
+~nwchemc_stress~ requires an NWChem embed tree linked with
+NWChem Plane-Wave (NWPW) and Pseudopotential Plane-Wave (PSPW) modules;
+smallqm-style exclusions that omit ~nwpw~ skip stress coverage. Conda-forge
+~nwchem~ is a runtime executable prefix rather than a ~-Dnwchem_root~ embed
+tree.
 
-* Session Step Calls
+* Session step calls
 Callers that drive multiple geometry steps can keep the NWChem configuration in
 a session and pass a serialized ~ForceInput~ message for each step. The same
 step carrier works for energy, force, gradient, serialized result, Hessian,
@@ -208,13 +210,12 @@ if (session != NULL) {
 #+end_src
 
 ~force_input_bytes~ is an unpacked flat ~ForceInput~ message. The message carries
-the atom count, atomic numbers, flat coordinate array, optional row-major 3x3
-cell, and coordinate length unit. Coordinates and cell vectors are converted to
-the Angstrom values used by the C ABI boundary before the Fortran bridge stores
-them in NWChem geometry state. ~ForceInput.hasCharge~ / ~ForceInput.charge~ and
-~ForceInput.hasMultiplicity~ / ~ForceInput.multiplicity~ override the session
-charge or spin multiplicity for that serialized step; unset flags keep the
-values from ~NWChemParams~, and non-positive multiplicities are rejected.
+the atom count, atomic numbers, flat coordinate array, optional row-major
+3-by-3 cell, and coordinate length unit. The C ABI boundary converts coordinates and cell vectors to ~Angstrom~ before
+the Fortran bridge stores them in NWChem geometry state. Per-step ~ForceInput~
+fields override the session charge (~hasCharge~/~charge~) and spin multiplicity
+(~hasMultiplicity~/~multiplicity~). Unset flags keep the values from
+~NWChemParams~, and the bridge rejects non-positive multiplicities.
 ~nwchemc_session_reset_topology()~ clears the accepted atom count and ordered
 species list while retaining the installed method parameters. The energy in
 ~NWChemCResult.energy_h~ is in Hartree. ~forces_h_bohr~ is filled in Hartree
@@ -235,7 +236,7 @@ the dense row-major Cartesian Hessian in
 ~PotentialResult.polarizability~, and ~PotentialResult.quadrupole~ in atomic
 units.
 ~nwchemc_session_calculate_stress_result~ fills ~PotentialResult.stress~ with
-the row-major 3x3 stress tensor in
+the row-major 3-by-3 stress tensor in
 ~ForceInput.energyUnit / ForceInput.lengthUnit^3~.
 ~nwchemc_session_calculate_optimize_result~ fills
 ~PotentialResult.optimizedPos~ in ~ForceInput.lengthUnit~ and
@@ -253,39 +254,39 @@ replacement hook; after the first successful evaluation, a new configuration
 also requires a separate session.
 
 ~nwchemc_potential_result_size_for_force_input~ parses the step message and
-returns the result byte count without evaluating NWChem. If the output buffer is
-too small, ~nwchemc_session_calculate_result~ reports the required byte count
-through ~potential_result_size~ and does not evaluate NWChem.
+returns the output byte count without evaluating NWChem. If the output buffer
+is too small, ~nwchemc_session_calculate_result~ reports the required byte
+count through ~potential_result_size~ and skips NWChem evaluation.
 ~nwchemc_energy_result_size_for_force_input~,
 ~nwchemc_forces_result_size_for_force_input~, and
 ~nwchemc_gradient_result_size_for_force_input~ provide the operation-specific
-preflight sizes for energy-only, force, and gradient result carriers.
+preflight sizes for energy-only, force, and gradient output carriers.
 ~nwchemc_hessian_result_size_for_force_input~ provides the same preflight size
-for Hessian result messages. ~nwchemc_dipole_result_size_for_force_input~,
+for Hessian output messages. ~nwchemc_dipole_result_size_for_force_input~,
 ~nwchemc_polarizability_result_size_for_force_input~, and
-~nwchemc_quadrupole_result_size_for_force_input~ provide the fixed-size
-property result preflight. ~nwchemc_stress_result_size_for_force_input~
-provides the fixed-size stress result preflight.
+~nwchemc_quadrupole_result_size_for_force_input~ provide fixed-size property
+preflight sizing. ~nwchemc_stress_result_size_for_force_input~ provides
+fixed-size stress preflight sizing.
 ~nwchemc_optimize_result_size_for_force_input~ and
 ~nwchemc_frequencies_result_size_for_force_input~ provide the same preflight
-contract for optimized coordinates and frequency/intensity result messages.
+contract for optimized coordinates and frequency/intensity output messages.
 ~hessian_h_bohr2~ is filled in Hartree per Bohr squared. ~dipole_au~ is filled
 with a three-element total dipole vector in atomic units.
 ~polarizability_au~ is filled with the 12-value ~aoresponse:alpha~ vector:
 frequency, ~xx~, ~xy~, ~xz~, ~yy~, ~yz~, ~zz~, three eigenvalues, isotropic
 average, and anisotropy. ~quadrupole_au~ is filled with six total traceless
 quadrupole tensor components in atomic units, ordered ~xx, xy, xz, yy, yz, zz~.
-~stress_au~ is filled with nine row-major 3x3 stress tensor components in
+~stress_au~ is filled with nine row-major 3-by-3 stress tensor components in
 NWChem atomic stress units.
 
 For a single geometry step, ~nwchemc_calculate_result~ accepts
 ~NWChemParams~, one ~ForceInput~, and the caller-owned ~PotentialResult~ output
-buffer. It uses the same result-carrier path as
+buffer. It uses the same output-carrier path as
 ~nwchemc_session_calculate_result~ and returns the required output byte count
 without initializing NWChem when the buffer is too small.
 ~nwchemc_session_calculate_energy~ and ~nwchemc_calculate_energy~ return only
-the native Hartree scalar for serialized ~ForceInput~ callers that do not need
-forces or a ~PotentialResult~ message.
+the native Hartree scalar for serialized ~ForceInput~ callers needing only the
+scalar energy.
 ~nwchemc_calculate_gradient~ provides the same carrier for native gradient
 buffers.
 ~nwchemc_calculate_hessian~, ~nwchemc_calculate_dipole~, and
@@ -306,18 +307,18 @@ lists to ~PotentialResult~.
 ~PotentialResult~. ~nwchemc_calculate_stress_result~ writes
 ~PotentialResult.stress~. ~nwchemc_calculate_optimize_result~ and
 ~nwchemc_calculate_frequencies_result~ write optimized coordinates and
-frequency/intensity lists through the same one-shot result-carrier contract.
+frequency/intensity lists through the same one-shot output-carrier contract.
 
-* Parameter Ownership
+* Parameter ownership
 ~nwchemc~ reads the message with generated ~capnp-c~ bindings.
-The public ABI does not require a C++ runtime and does not define a second
+The public ABI links purely as C and reuses the Cap'n Proto message as its sole
 configuration structure.
-Callers own the serialized bytes.
+Callers allocate and free the serialized bytes.
 The library copies only the C strings needed by the Fortran bridge when it
 applies the active NWChem configuration, plus numeric per-step geometry scratch
 for session step calls.
 
-* Result Units
+* Output units
 The energy returned by ~nwchemc_energy_gradient()~ is in Hartree.
 The gradient buffer is filled with nuclear gradients in Hartree per Bohr.
 ~nwchemc_session_calculate_energy()~ and ~nwchemc_calculate_energy()~ return
@@ -336,24 +337,25 @@ return nuclear gradients in Hartree per Bohr.
 ~nwchemc_hessian()~, ~nwchemc_session_calculate_hessian()~, and
 ~nwchemc_calculate_hessian()~ fill a dense row-major Cartesian Hessian in
 Hartree per Bohr squared, with length ~(natoms * 3) * (natoms * 3)~.
-Where NWChem has no analytic Hessian, these calls take central differences of
-gradients, and the result does not say so.
+NWChem falls back to central differences of gradients when an analytic Hessian
+is unavailable, without marking the result.
 ~nwchemc_analytic_hessian()~ takes the arguments of ~nwchemc_hessian()~ and
 returns a matrix from the analytic code only.
 It fails before any calculation, with a message that starts with
 ~no analytic Hessian:~ and gives the reason, for every theory other than ~scf~
 and ~dft~, for restricted open shells, for meta-GGA and range-separated
 functionals, for functionals with a term for which NWChem has no second
-derivatives or wrong ones (such as FT97, OP, OPTX and CVPBE09, and with an open
-shell also PERDEW91, VWN_3 and SSB-D), for fractional occupations, for
-relativistic all-electron methods, for a charge density fit, for COSMO, and
-next to point charges, electric fields and constraint springs.
-With NWChem's default convergence, elements of a DFT Hessian and differences of
-the gradients can disagree by about 1e-3 Hartree per Bohr squared.
+derivatives or wrong ones (such as ~FT97~, ~OP~, ~OPTX~ and ~CVPBE09~, and with
+an open shell also ~PERDEW91~, ~VWN_3~ and ~SSB-D~), for fractional occupations,
+for relativistic all-electron methods, for a charge density fit, for
+Conductor-like Screening Model (COSMO), and next to point charges, electric
+fields and constraint springs.
+Under default convergence, Density Functional Theory (DFT) Hessian elements and
+gradient differences can disagree by about 1e-3 Hartree per Bohr squared.
 Tighter convergence brings that to about 2e-5: in ~inputBlocks~, give
 ~convergence density 1e-8 gradient 1e-7~ in the ~dft~ block and
 ~set cphf:thresh double 1d-8~.
-An open shell with LYP in the functional, such as BLYP and B3LYP, is the
+Open shells with ~LYP~ functionals such as ~BLYP~ and ~B3LYP~ remain an
 exception: for the NH2 radical about 6e-4 remains, also on the ~xfine~ grid.
 ~nwchemc_session_calculate_hessian_result()~ and
 ~nwchemc_calculate_hessian_result()~ write that same Hessian to
@@ -384,14 +386,14 @@ fill six total traceless quadrupole components in atomic units as
 ~PotentialResult.quadrupole~.
 ~nwchemc_stress()~, ~nwchemc_session_stress()~,
 ~nwchemc_session_calculate_stress()~, and ~nwchemc_calculate_stress()~ fill a
-nine-component row-major 3x3 stress tensor in NWChem atomic stress units.
+nine-component row-major 3-by-3 stress tensor in NWChem atomic stress units.
 ~nwchemc_session_calculate_stress_result()~ and
 ~nwchemc_calculate_stress_result()~ write that tensor to
 ~PotentialResult.stress~ after conversion to
 ~ForceInput.energyUnit / ForceInput.lengthUnit^3~.
 ~nwchemc_optimize()~, ~nwchemc_session_optimize()~,
 ~nwchemc_session_calculate_optimize()~, and ~nwchemc_calculate_optimize()~ fill
-optimized Cartesian coordinates in Angstrom and keep ~NWChemCResult.energy_h~
+optimized Cartesian coordinates in ~Angstrom~ and keep ~NWChemCResult.energy_h~
 in Hartree.
 ~nwchemc_session_calculate_optimize_result()~ and
 ~nwchemc_calculate_optimize_result()~ write optimized coordinates to
@@ -404,9 +406,9 @@ optional IR intensities in atomic units.
 ~nwchemc_session_calculate_frequencies_result()~ and
 ~nwchemc_calculate_frequencies_result()~ write those arrays to
 ~PotentialResult.frequencies~ and ~PotentialResult.intensities~.
-Input coordinates are Angstrom values in a flat ~[natoms * 3]~ array.
+Input coordinates are ~Angstrom~ values in a flat ~[natoms * 3]~ array.
 
-* Language Bindings
+* Language bindings
 A binding only needs to produce the Cap'n Proto message and call the C ABI.
 For Python, a typical path is:
 

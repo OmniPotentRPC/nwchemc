@@ -1,4 +1,4 @@
-#+TITLE: V2 Embed Plan
+#+TITLE: Embed plan v2
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:t
 
 * Current State
@@ -130,16 +130,16 @@ configuration. The public calculation entry points are:
 - ~nwchemc_finalize~
 
 The parser uses ~capnp-c~ and keeps Cap'n Proto as the language-neutral
-configuration carrier. The runtime does not copy the parameter tree into a
-second public configuration struct. One-shot ~*_from_config~ entry points
-unwrap ~PotentialConfig.nwchem~, create the same configured session state as
+configuration carrier. The runtime writes directly to the
+run-time database (RTDB) instead of copying the parameter tree into a second
+public configuration struct. One-shot ~*_from_config~ entry points unwrap ~PotentialConfig.nwchem~,
+create the same configured session state as
 ~nwchemc_session_create_from_config~, validate output capacity before applying
 configuration, and then call the corresponding session calculation.
 Long-running callers can keep one ~NWChemParams~ configuration in a session and
 send per-step ~ForceInput~ Cap'n Proto messages for coordinates, atomic
 numbers, length units, optional cell vectors, optional charge or multiplicity
-overrides, and unit-aware
-~PotentialResult~ output.
+overrides, and unit-aware ~PotentialResult~ output.
 The first accepted session evaluation establishes the session topology from
 atom count and ordered atomic numbers. Later session evaluations reject atom
 count or species changes before entering the embed bridge, while still allowing
@@ -148,12 +148,12 @@ coordinate, unit, and cell-vector changes.
 * RTDB Path
 The embedded Fortran layer writes numeric geometry through NWChem geometry APIs
 and writes Gaussian library basis data through NWChem basis APIs. Session
-~ForceInput.box~ values are applied as numeric 3x3 cells through
+~ForceInput.box~ values are applied as numeric 3-by-3 cells through
 ~geom_amatrix_set~, ~geom_isystype_set(3)~, and ~geom_P1_set~. The bridge then
-stores charge, multiplicity, method, and task state through RTDB-facing calls
+stores charge, multiplicity, theory, and task state through RTDB-facing calls
 before calling ~task_energy~, ~task_gradient~, or ~task_hessian~. The dipole
 ABI calls use ~task_energy~ and then read ~task:dipole~ from RTDB, falling back
-to method-specific dipole keys where NWChem stores them.
+to theory-specific dipole keys where NWChem stores them.
 The polarizability ABI calls use the same numeric geometry and basis setup, run
 the energy task, set AO response property defaults where the caller has not
 provided them, run the property task, and read the 12-value ~aoresponse:alpha~
@@ -161,97 +161,99 @@ vector from RTDB. The vector order is frequency, Cartesian components, three
 eigenvalues, isotropic average, and anisotropy.
 The quadrupole ABI calls use the same numeric geometry and basis setup, run
 ~task_energy~, load NWChem geometry and AO basis handles from RTDB, initialize
-the integral package, and call ~hnd_mtpole2~ directly. The returned buffer holds
-the six total traceless quadrupole components in ~xx, xy, xz, yy, yz, zz~ order.
+the integral package, and call ~hnd_mtpole2~ directly. The returned buffer
+stores the six total traceless quadrupole components in
+~xx, xy, xz, yy, yz, zz~ order.
 The stress ABI calls store the same geometry, basis, pseudopotential, and
-method state, set ~task:operation~ to ~stress~, call the generic NWChem task
+theory state, set ~task:operation~ to ~stress~, call the generic NWChem task
 dispatcher, and read ~pspw:stress~, ~band:stress~, ~paw:stress~, or
 ~ofpw:stress~ from RTDB.
 
-NWChem modules read and mutate RTDB entries inside task routines and module
-input handlers. Direct RTDB writes must therefore preserve this order:
+Unlike text-deck parsers, NWChem task routines mutate RTDB entries in place,
+and module input handlers do the same, so direct RTDB writes enforce this
+six-step sequence:
 
 1. Initialize GA/MA/RTDB and file-directory state.
 2. Store numeric geometry and basis records.
 3. Apply caller-provided structured or raw NWChem stanzas.
-4. Store scalar method/task keys.
+4. Store scalar theory and task keys.
 5. Call the NWChem task routine.
 6. Read task output from RTDB or the NWChem task output file.
 
-~nw_inp_from_character~ remains reserved for caller-provided NWChem stanzas.
-Geometry coordinates and library basis selection are not routed through text
-input. Typed SCF scalar controls (~maxiter~, ~thresh~, and ~tol2e~), driver
-~maxiter~, driver convergence presets (~tight~ / ~loose~), and explicit driver
-~gmax~ / ~grms~ / ~xmax~ / ~xrms~ tolerances are promoted into direct RTDB
-writes for embed calculations. Structured NWPW cutoff controls
-(~energyCutoff~, ~wavefunctionCutoff~, ~ewaldRcut~, and ~ewaldNcut~) are also
-promoted to the NWPW RTDB keys used by ~nwpw_input.F~. Promoted fields are
-omitted from embed-rendered text when no non-promoted syntax remains.
-Structured NWPW state controls and simple named ~exchangeCorrelation~ values
-use the same direct RTDB path. Born-Oppenheimer NWPW controls with stable
-RTDB keys, including scaling atom lists, are promoted in the same pass. NWPW
-execution controls with stable RTDB keys are also promoted directly. Output and
-motion filename fields are
-promoted to the paired CPMD/NWPW RTDB string keys. Fractional orbital and smear
-controls write the matching ~nwpw:fractional_*~ keys directly.
-Virtual orbital counts, the ~virtual~ alias, LCAO skip/use mode, and Ewald
-grid dimensions are promoted to direct ~nwpw:*~ keys. Nose-Hoover thermostat
-controls and the ~temperature~ alias write the paired ~cpmd:*~ / ~nwpw:*~
-nose, restart, period, temperature, and chain-length keys directly. NWPW atom
-electric-field controls write the matching
-~nwpw:atom_efield~ and ~nwpw:atom_efield_grad~ logical keys. NWPW Mulliken
-analysis controls write the five ~*:mulliken~ logical keys and the
-~nwpw:mulliken_kawai~ logical key. Periodic dipole mode writes
-~nwpw:periodic_dipole~ directly. External electric-field controls write
-~nwpw:efield~, ~nwpw:efield_vector~, optional ~nwpw:efield_center~, and
-~nwpw:efield_type~ directly. Smooth cutoff controls write the
-~nwpw:smooth_cutoff~ double pair directly. Cutoff boot wavefunction controls
-write the ~nwpw:cutoff_boot_psi~ logical key directly. Fast-erf controls write
-the ~nwpw:fast_erf~ logical key directly. Dipole motion controls write the
-~nwpw:dipole_motion~ logical key and optional
-~nwpw:dipole_motion_filename~ text key directly. Rho symmetry controls write
-the ~nwpw:rho_use_symmetry~ logical key directly. FMM controls write
-~nwpw:fmm~, ~nwpw:fmm_lmax~, and ~nwpw:fmm_lr~ directly. Born solvation
-controls write ~nwpw:born~, ~nwpw:born_dielec~, ~nwpw:born_relax~, and
-~nwpw:born_vradii~ directly; the Cap'n Proto radii field uses Angstrom
-input values and the direct RTDB path stores Bohr values. CPMD property
-and grid-comparison controls write ~nwpw:cpmd_properties~ and
-~nwpw:use_grid_cmp~ directly. Director controls write
-~nwpw:use_director~ and optional ~nwpw:director_filename~ directly. Cell
-expansion, numeric mapping, and named mapping-alias controls write
-~nwpw:cell_expand~ and ~nwpw:mapping~ directly. Rotation and multipole
-controls write ~nwpw:rotation~ and ~nwpw:lmax_multipole~ directly. Structured
-simulation-cell controls write boundary conditions, 3x3 cell vectors, FFT
-grids, small grids, box delta, box orientation, and box-type state to the
-matching ~<cell>:*~ RTDB keys.
+~nw_inp_from_character~ remains reserved for caller-provided NWChem stanzas,
+leaving geometry coordinates and library basis selection on the numeric path.
+The embed path writes typed self-consistent field (SCF) scalar controls
+directly into RTDB: ~maxiter~, ~thresh~, ~tol2e~, driver ~maxiter~,
+convergence presets (~tight~ / ~loose~), and explicit ~gmax~ / ~grms~ /
+~xmax~ / ~xrms~ tolerances. Cutoff controls for NWChem Plane-Wave (NWPW)
+write directly to the NWPW RTDB keys used by ~nwpw_input.F~ (~energyCutoff~,
+~wavefunctionCutoff~, ~ewaldRcut~, and ~ewaldNcut~), and embed rendering omits
+promoted fields once no unpromoted syntax remains.
 
-* Structured Coverage
+Additional NWPW option families follow the same direct RTDB promotion.
+State controls, simple named ~exchangeCorrelation~ values, Born-Oppenheimer
+controls (including scaling atom lists), and execution controls all store their
+matching keys directly. Output and motion filename fields populate the paired
+Car-Parrinello Molecular Dynamics (CPMD) and NWPW string keys, while fractional
+orbital and smear controls set ~nwpw:fractional_*~. Virtual orbital counts,
+the ~virtual~ alias, Linear Combination of Atomic Orbitals (LCAO) skip/use
+mode, and Ewald grid dimensions write to ~nwpw:*~. Nose-Hoover thermostat
+settings and the ~temperature~ alias fill the paired ~cpmd:*~ / ~nwpw:*~
+~nose~, ~restart~, period, temperature, and chain-length keys.
+
+Electric-field and analysis controls also bypass text rendering.
+Atom electric fields set ~nwpw:atom_efield~ and ~nwpw:atom_efield_grad~;
+Mulliken analysis fills the five ~*:mulliken~ keys and ~nwpw:mulliken_kawai~;
+periodic dipole mode sets ~nwpw:periodic_dipole~; external electric fields fill
+~nwpw:efield~, ~nwpw:efield_vector~, optional ~nwpw:efield_center~, and
+~nwpw:efield_type~. Smooth cutoffs, cutoff boot wavefunctions, fast-erf,
+dipole motion (and optional filename), and rho symmetry populate
+~nwpw:smooth_cutoff~, ~nwpw:cutoff_boot_psi~, ~nwpw:fast_erf~,
+~nwpw:dipole_motion~, ~nwpw:dipole_motion_filename~, and
+~nwpw:rho_use_symmetry~. Fast Multipole Method (FMM) settings fill
+~nwpw:fmm~, ~nwpw:fmm_lmax~, and ~nwpw:fmm_lr~, while Born solvation sets
+~nwpw:born~, ~nwpw:born_dielec~, ~nwpw:born_relax~, and ~nwpw:born_vradii~
+(converting Cap'n Proto ~Angstrom~ radii to Bohr). CPMD property flags, grid
+comparison, director settings, cell expansion, mapping modes, rotation, and
+multipole limits map directly onto ~nwpw:cpmd_properties~, ~nwpw:use_grid_cmp~,
+~nwpw:use_director~, ~nwpw:director_filename~, ~nwpw:cell_expand~,
+~nwpw:mapping~, ~nwpw:rotation~, and ~nwpw:lmax_multipole~. Finally, structured
+simulation-cell fields store boundary conditions, 3-by-3 cell vectors,
+Fast Fourier Transform (FFT) grids, small grids, box delta, box orientation,
+and box-type state under ~<cell>:*~.
+
+* Structured coverage
 The schema contains typed stanzas for:
 
 - generic module blocks
 - ~dft~ blocks including ~xc~, ~direct~, and Fermi smearing syntax
 - ~scf~ blocks including typed max-iteration, convergence-threshold, and
   two-electron tolerance scalars
-- classic ~ccsd~ scalar controls for max iterations, thresholds, DIIS,
-  frozen-orbital counts, disk use, SCS scaling, and structured print controls
+- classic ~ccsd~ scalar controls for max iterations, thresholds,
+  Direct Inversion in the Iterative Subspace (DIIS), frozen-orbital counts,
+  disk use, Spin-Component-Scaled (SCS) scaling, and structured print controls
   plus the documented integer switch arrays and alternate triples-driver RTDB
   toggles
-- ~tce~ controls for coupled-cluster/CI/MBPT/EOM method identity,
-  perturbative triples, freeze counts, convergence/level shifts, DIIS, EOM
-  roots/targets, density/multipole flags, active spaces, transform controls,
-  TCE-MRCC, symbolic atomic freeze modes, TCE dipole keyword rendering, and
-  structured print controls, with direct ~tce:*~ RTDB writes where a scalar
-  RTDB key exists
+- ~tce~ controls for Tensor Contraction Engine (TCE) coupled-cluster,
+  configuration interaction (~ci~), Many-Body Perturbation Theory (MBPT), and
+  Equation-of-Motion (EOM) theory identity, perturbative triples, freeze
+  counts, convergence/level shifts, DIIS, EOM roots/targets, density/multipole
+  flags, active spaces, transform controls,
+  Multi-Reference Coupled Cluster (MRCC), symbolic atomic freeze modes, TCE
+  dipole keyword rendering, and structured print controls, with direct ~tce:*~
+  RTDB writes where a scalar RTDB key exists
 - ~mrccData~ controls for TCE MRCC roots, active spaces, reference occupation
-  strings, subgroup tiling, and USS correction input
+  strings, subgroup tiling, and Universal State-Selective (USS) correction
+  input
 - ~driver~ blocks including direct max-iteration promotion and text fallback
   for other optimization controls
 - ~set~ directives
 - raw NWChem fragments
 - module blocks backed by the ~NWChemModuleName~ enum
-- ~nwpw~ pseudopotential blocks with library, PSPW, PAW, CPI, and Teter entries
-  plus structured ~allElements~ default entries, ~pspspin~ mode, and the
-  semicore-small RTDB toggle
+- ~nwpw~ pseudopotential blocks with ~library~,
+  Pseudopotential Plane-Wave (PSPW), Projector Augmented-Wave (PAW), ~cpi~, and
+  ~teter~ entries plus structured ~allElements~ default entries, ~pspspin~
+  mode, and the semicore-small RTDB toggle
 - ~nwpw~ cutoff controls for energy, wavefunction, Ewald real-space, and Ewald
   reciprocal-space cutoffs
 - ~nwpw~ state controls and simple named exchange-correlation functionals
@@ -263,27 +265,30 @@ The schema contains typed stanzas for:
 - ~nwpw~ fractional orbital and smear controls
 - ~nwpw~ virtual orbital, ~virtual~ alias, LCAO, and Ewald grid controls
 - ~nwpw~ Nose-Hoover thermostat controls and the ~temperature~ alias
-- ~nwpw~ ET movecs and ion string controls
-- ~nwpw~ Brillouin-zone controls for Monkhorst-Pack grids, DOS and tetrahedron
-  grids, explicit k-vectors, zone names, and k-point print counts
-- ~nwpw~ simulation-cell controls for boundary conditions, 3x3 lattice vectors
-  in Bohr, FFT grids, small grids, box delta, box orientation, and
+- ~nwpw~ ~et~ movecs and ion string controls
+- ~nwpw~ Brillouin-zone controls for Monkhorst-Pack grids,
+  Density of States (DOS) and tetrahedron grids, explicit k-vectors, zone
+  names, and k-point print counts
+- ~nwpw~ simulation-cell controls for boundary conditions, 3-by-3 lattice
+  vectors in Bohr, FFT grids, small grids, box delta, box orientation, and
   box-different-lengths state
 - coupled-cluster module coverage through generic ~ccsd~, ~tce~, and
   ~tceMrcc~ module stanzas, plus structured classic ~ccsd~, TCE, and
-  MRCCDATA controls
+  ~mrccdata~ controls
 - per-step ~ForceInput~ messages with atoms, coordinates, length units, and
-  optional row-major 3x3 cells, charge, and spin multiplicity
-- the ~PotentialService.calculate~ RPC shape around ~ForceInput~ and
-  ~PotentialResult~, plus operation-specific methods including
+  optional row-major 3-by-3 cells, charge, and spin multiplicity
+- the ~PotentialService.calculate~ Remote Procedure Call (RPC) shape around
+  ~ForceInput~ and ~PotentialResult~, plus operation-specific methods including
   ~calculatePolarizability~ and ~calculateGradient~
 
 The feature inventory in ~schema/inventory/nwchem_features.json~ interns every
 schema field, stanza kind, module enum value, and ABI entry point. The cmocka
 feature tests verify the generated inventory lookup table and ABI coverage.
 
-* Pickup Tasks
-** Long-Running Step Calls
+* Pickup tasks
+** Long-running step calls
+The C ABI provides session step entry points for socket-style, optimizer-style,
+property, stress, and vibrational callers:
 ~nwchemc_session_calculate_forces~,
 ~nwchemc_session_calculate_gradient~,
 ~nwchemc_session_calculate_energy~,
@@ -294,47 +299,45 @@ feature tests verify the generated inventory lookup table and ABI coverage.
 ~nwchemc_session_calculate_quadrupole~,
 ~nwchemc_session_calculate_stress~,
 ~nwchemc_session_calculate_optimize~, and
-~nwchemc_session_calculate_frequencies~ are C ABI entry points for
-socket-style, optimizer-style, property, stress, and vibrational callers. They
-take the session's persistent ~NWChemParams~ and a per-call serialized
-~ForceInput~ message, validate atom counts and output buffer sizes, convert
-coordinates and cells to the C ABI units, call the embed bridge, and return
-either native NWChem buffers or a serialized ~PotentialResult~ in the caller's
-requested units.
-~nwchemc_potential_result_size_for_force_input~ gives callers the full
-energy/forces ~PotentialResult~ byte count from the per-step ~ForceInput~
-without evaluating NWChem. Operation-specific helpers size the energy-only,
-force, gradient, Hessian, property, stress, optimization, and frequency result
-carriers with the same no-evaluation contract.
-~nwchemc_calculate_result~ is the one-shot convenience wrapper around the same
-~NWChemParams + ForceInput -> PotentialResult~ path. Multi-step callers should
-reuse a session so configuration is applied once and per-step calls only carry
-coordinates, cell data, atom numbers, and requested units.
-~nwchemc_calculate_forces~, ~nwchemc_calculate_gradient~,
+~nwchemc_session_calculate_frequencies~. Each entry point takes the session's
+persistent ~NWChemParams~ and a serialized ~ForceInput~, validates atom counts
+and output buffer sizes, converts coordinates and cells to C ABI units, invokes
+the embed bridge, and returns native NWChem buffers or a serialized
+~PotentialResult~ in the caller's units.
+~nwchemc_potential_result_size_for_force_input~ reports the full energy/forces
+~PotentialResult~ byte count from ~ForceInput~ without evaluating NWChem.
+Sizing helpers return output byte counts for energy-only, force, gradient,
+Hessian, property, stress, optimization, and frequency carriers without running
+NWChem.
+~nwchemc_calculate_result~ wraps the same ~NWChemParams + ForceInput ->
+PotentialResult~ path for single steps, while multi-step callers should reuse a
+session so configuration runs once and each step sends only coordinates, cell
+data, atom numbers, and units.
+One-shot wrappers reuse the same ~ForceInput~ validation and direct numeric
+geometry path: ~nwchemc_calculate_forces~, ~nwchemc_calculate_gradient~,
 ~nwchemc_calculate_hessian~, ~nwchemc_calculate_dipole~,
 ~nwchemc_calculate_polarizability~, ~nwchemc_calculate_quadrupole~,
 ~nwchemc_calculate_stress~, ~nwchemc_calculate_optimize~, and
-~nwchemc_calculate_frequencies~ are one-shot wrappers around the same session
-ForceInput validation and direct numeric geometry path.
+~nwchemc_calculate_frequencies~.
 The session keeps the topology invariant. A caller that changes atom count or
 species ordering is rejected before NWChem evaluation.
 ~nwchemc_session_reset_topology~ clears the accepted topology while retaining
-the installed method parameters, so the next evaluation establishes a new atom
+the installed theory parameters, so the next evaluation establishes a new atom
 count and ordered species list explicitly.
 ~nwchemc_session_set_params~ replaces the installed ~NWChemParams~ only before
 the first accepted topology. After a session has accepted a step, parameter
-replacement is rejected so stale direct RTDB keys cannot silently carry into a
-new configuration.
-Do not add a second key-value database for session or parameter state. Session
-objects may own decoded scalar fields that are derived from the installed
-~NWChemParams~ message. Any broader in-memory memo for parsed Cap'n Proto bytes
-must use xxHash over the serialized bytes with the byte length and schema
-identity in the key, and it must confirm byte equality before reusing a cached
-decode.
+replacement fails so stale direct RTDB keys stay isolated from any new
+configuration.
+Reuse the Cap'n Proto message directly rather than introducing a second
+key-value database for session or parameter state. Session objects may own
+decoded scalar fields derived from the installed ~NWChemParams~ message. Any
+broader in-memory memo for parsed Cap'n Proto bytes must use xxHash over the
+serialized bytes with the byte length and schema identity in the key, and it
+must confirm byte equality before reusing a cached decode.
 
 The session path writes geometry and cell data numerically. Maintain that shape
-for coordinates, atom numbers, and cell vectors. Text input is acceptable only
-for NWChem grammar that does not have a confirmed direct API or RTDB key.
+for coordinates, atom numbers, and cell vectors. Text input remains restricted
+to NWChem grammar lacking a confirmed direct API or RTDB key.
 Text-valued ~NWChemSetDirective~ stanzas are already promoted to direct
 ~rtdb_cput~ calls in the embed path, so keep simple RTDB string options out of
 ~nw_inp_from_character~.
@@ -348,7 +351,7 @@ message used by rgpot. Stress result carriers write ~PotentialResult.stress~
 in ~ForceInput.energyUnit / ForceInput.lengthUnit^3~; native stress buffers
 keep NWChem atomic stress units.
 
-** DONE (partial) Direct DFT promotion
+** DONE (partial) Direct Density Functional Theory (DFT) promotion
 ~nwchemc_params_extract_direct_dft~ pulls ~xc~, ~direct~, and smearing from the
 typed ~NWChemDftStanza~ values. ~apply_config_to_embed~ uses
 ~nwchemc_params_render_embed_input_blocks~ (omits promoted DFT text) and
@@ -509,17 +512,14 @@ Embed rendering omits explicit ~NWChemTaskStanza~ text. Full-deck rendering
 keeps ~task theory operation~ lines, but C ABI evaluation writes
 ~task:theory~ and ~task:operation~ directly from the requested entry point
 before calling the corresponding NWChem task routine.
-The dipole entry points set ~task:operation~ to ~energy~ and extract the dipole
-from RTDB instead of rendering a text property task.
-The polarizability entry points set ~task:operation~ to ~property~ after the
-energy task, install AO response defaults only for unset RTDB keys, and extract
-~aoresponse:alpha~ from RTDB.
-The quadrupole entry points set ~task:operation~ to ~energy~ and call
-~hnd_mtpole2~ through loaded RTDB geometry and basis handles instead of
-rendering a text property task.
-The stress entry points set ~task:operation~ to ~stress~ and read the NWPW
-stress RTDB arrays directly. The real PSPW stress smoke covers one-shot and
-session raw buffers plus ~PotentialResult.stress~ serialization.
+Dipole calls set ~task:operation~ to ~energy~ and read the dipole vector from
+RTDB instead of rendering a text property task. For polarizability, the bridge
+runs the energy task, sets ~task:operation~ to ~property~, installs AO response
+defaults only for unset RTDB keys, and reads ~aoresponse:alpha~. Quadrupole
+calls evaluate energy and invoke ~hnd_mtpole2~ directly via loaded RTDB
+geometry and basis handles. Stress calls dispatch ~task:operation~ as ~stress~
+and read the NWPW stress RTDB arrays; the real PSPW stress smoke tests one-shot
+and session raw buffers plus ~PotentialResult.stress~ serialization.
 
 Simple named ~exchangeCorrelation~ values also reset ~pspw:SIC_all~,
 ~pspw:HFX~, ~band:HFX~, ~pspw:SIC_xc_parameter~, ~pspw:SIC_h_parameter~,
@@ -532,7 +532,7 @@ available. It compares ~NWChemParams.inputBlocks~ against
 ~PotentialConfig.nwchem~ structured DFT for the same H2 force input and catches
 RTDB state drift between one-shot config installs.
 
-** DONE Simulation Cell Direct Path
+** DONE Simulation cell direct path
 ~NWChemSimulationCellStanza~ renders full-deck ~nwpw / simulation_cell~ text
 and embed builds promote stable RTDB state directly through
 ~nwchemc_embed_set_rtdb_values~. The direct path writes ~<cell>:boundry~,
@@ -542,20 +542,20 @@ and embed builds promote stable RTDB state directly through
 ~test_parser_renders_structured_input~ and
 ~test_embed_config_uses_direct_dft_values~ cover full rendering, embed text
 omission, and typed RTDB values.
-Compact lattice directives (~sc~, ~fcc~, and ~bcc~) also promote directly to
-~<cell>:unita~ from ~latticeKind~ plus ~latticeLengthBohr~, using the same
-primitive-vector assignments as NWChem's ~simulation_cell_input.F~ parser.
+Compact lattice directives (~sc~, ~fcc~, and ~bcc~) promote directly to
+~<cell>:unita~ from ~latticeKind~ plus ~latticeLengthBohr~, matching NWChem's
+~simulation_cell_input.F~ primitive-vector assignments.
 
-** Expand Direct RTDB Settings
+** Expand direct RTDB settings
 Move additional scalar options that have stable NWChem RTDB keys out of rendered
 text stanzas. Good candidates are additional module scalar controls with
 confirmed RTDB keys.
 
-Each migrated option needs a cmocka parser test, a real NWChem test that proves
-the direct path still computes finite outputs, and a reference to the upstream
+Each migrated option needs a cmocka parser test, a real NWChem test confirming
+that the direct path computes finite outputs, and a reference to the upstream
 NWChem input routine or RTDB key being matched.
 
-** DONE Pseudopotential Entry Direct Path
+** DONE Pseudopotential entry direct path
 ~NWChemPseudopotentialStanza~ carries ~library~, ~pspw_library~,
 ~paw_library~, ~cpi~, ~teter~, ~allElements~ entries, and structured
 ~pspSpin~ / ~spinRules~. The C layer walks library entries with
@@ -609,10 +609,10 @@ entry points, including Bohr/eV unit conversion.
 The ~nwchem-nwpw-rtdb~ probe also installs a configured
 ~PotentialConfig.nwchem~ fixture and verifies the same NWPW control families
 against the embedded RTDB handle, including string-valued ~vfieldFilenames~
-and ~dosFilename~ controls, DOS scalars, director/FEI state, auxiliary
+and ~dosFilename~ controls, DOS scalars, director and ~fei~ state, auxiliary
 potentials, and NWPW multiplicity fan-out.
 
-** Atom And Geometry Limits
+** Atom and geometry limits
 Direct geometry and library-basis setup use ~n_atoms~-sized storage instead of
 an embed-local atom cap. The C-facing Fortran allocates per-call arrays, and the
 fixed-form RTDB helpers allocate geometry/basis tag storage from ~n_atoms~
@@ -622,18 +622,18 @@ directly in RTDB without running SCF. Atomic-number to element-symbol mapping
 uses the full periodic table through oganesson for direct geometry and basis
 setup.
 
-** ABI Surface
+** ABI surface
 Keep adding calculation entry points around the same ~NWChemParams~ carrier:
 properties beyond total dipole, optimized geometries, vibrational analysis, and
 any rgpot-relevant potential/force forms. Avoid parallel option structs.
 
-** Build Model
+** Build model
 The embed build consumes an NWChem build tree because it needs source headers,
 private module headers, static archives, ~stubs.o~, and GA config metadata. A
 conda-forge runtime package is useful only if it exposes equivalent embed
 artifacts and link metadata.
 
-** Verification Matrix
+** Verification matrix
 Use the workspace build scratch path for all temporary output:
 
 #+begin_src bash
@@ -654,5 +654,5 @@ env CC=cc TMPDIR=""/nwchemc-v2-cmake \
   --output-on-failure
 #+end_src
 
-MPI tests exercise host MPI transport setup as well as the ABI. Run them on a
-host where PMIx can create/select an interface.
+Message Passing Interface (MPI) tests exercise host MPI transport setup as well
+as the ABI. Run them on a host where PMIx can create/select an interface.

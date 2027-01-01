@@ -1,9 +1,9 @@
-#+TITLE: rgpot Integration Guide
+#+TITLE: Integration guide for =rgpot=
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:t
 
-This is the C ABI contract rgpot should wire against for the NWChem backend. The stable boundary is serialized Cap'n Proto data, not NWChem input text and not C++ or Rust objects.
+This document specifies the C ABI contract rgpot should wire against for the NWChem backend. The stable boundary is serialized Cap'n Proto data, rather than NWChem input text or C++/Rust objects.
 
-See also [[file:rgpot-release-status.org]] for the full RTDB stanza and release-status ledger.
+See also [[file:rgpot-release-status.org]] for the full run-time database (RTDB) stanza and release-status ledger.
 
 * Wiring stage
 The backend is at the rgpot wiring stage when rgpot can treat =nwchemc= as an installed package and call the serialized-message ABI directly:
@@ -11,23 +11,23 @@ The backend is at the rgpot wiring stage when rgpot can treat =nwchemc= as an in
 - =PotentialConfig.nwchem= carries NWChem configuration.
 - =ForceInput= carries each geometry, cell, unit, charge, and multiplicity step.
 - =PotentialResult= carries energy, forces, gradient, Hessian, stress, dipole, polarizability, quadrupole, optimized geometry, frequencies, and intensities. Frequency result carriers also include projected frequencies, projected intensities, =PotentialResult.normalModes= as a dense Cartesian normal-mode matrix, and NWChem thermochemistry scalars.
-- Structured pseudopotentials are promoted to NWChem RTDB state by the embed bridge; rgpot does not need to render NWChem pseudopotential text.
+- Structured pseudopotentials are promoted to NWChem RTDB state by the embed bridge; rgpot passes structured data instead of rendering NWChem pseudopotential text.
 
 Use this as the merge/pr decision point:
 
 1. rgpot links the installed package through CMake or pkg-config.
 2. rgpot sends the shared =PotentialConfig.nwchem= and =ForceInput= messages without a schema adapter.
 3. rgpot reads only stable =PotentialResult= fields for the release surface.
-4. The release gate in this document passes against the same real-NWChem build that produced the installed package.
+4. The release checklist in this document passes against the same real-NWChem build that produced the installed package.
 
-The merge/pr release gate is a green local stub/parser suite, a green real-NWChem suite for the probes listed below, and green installed-package CMake/pkg-config consumers against the same NWChem build. Periodic stress is part of that gate only when the release build links an NWPW-enabled NWChem.
+The merge and pull-request release check requires a green local stub/parser suite, a green real-NWChem suite for the probes listed below, and green installed-package CMake/pkg-config consumers against the same NWChem build. Periodic stress joins that check only when the release build links an NWChem Plane-Wave (NWPW) build (an NWPW-enabled NWChem).
 
 * Data flow
 Use =PotentialConfig.nwchem= for backend configuration and =ForceInput= for each geometry step. Allocate the output buffer from the step message, then ask nwchemc to write an unpacked flat =PotentialResult=.
 
 The rgpot adapter should keep one =NWChemCSession= per fixed atom count and species list. Coordinate changes, unit changes, cell-vector changes, charge, and multiplicity can vary by =ForceInput= step. A changed atom count or species list requires a separate session.
 
-=NWChemParams.enginePath= names the engine library. A host that opens =libnwchemc= by path can pass the same message on: nwchemc accepts the path that leads to itself, also through a link. It cannot become another engine, so it refuses any other path before it changes the NWChem configuration. The refusal names the requested path and the library in use, in =nwchemc_last_error()= and in the message of a calculation. A program that links nwchemc statically has no library file, so every path is refused there.
+Each session checks =NWChemParams.enginePath=, which names the engine library. A host opening =libnwchemc= by path can pass the same message on, and =nwchemc= accepts any path or symlink resolving to itself. Because =nwchemc= represents only itself, it refuses any other path before altering NWChem configuration. That refusal reports both the requested path and the active library in =nwchemc_last_error()= and in the calculation message. A statically linked program has no shared library file, so every path is refused there.
 
 #+begin_src C
 NWChemCSession *session =
@@ -43,7 +43,7 @@ NWChemCResult status =
                                      result_capacity, &result_size);
 #+end_src
 
-=nwchemc_calculate_result_from_config()= is the matching one-shot path for callers that do not want to keep an =NWChemCSession=. The named sizing helper and result-carrier entry points are available when rgpot wants one operation instead of the energy-plus-forces compatibility result:
+For a library caller skipping a persistent =NWChemCSession=, =nwchemc_calculate_result_from_config()= provides the matching one-shot path. The named sizing helper and result-carrier entry points serve callers requesting one operation instead of the energy-plus-forces compatibility result:
 
 - =nwchemc_gradient_result_size_for_force_input()=
 - =nwchemc_calculate_hessian_result_from_config()=
@@ -56,12 +56,12 @@ NWChemCResult status =
 - =nwchemc_calculate_frequencies_result_from_config()=
 - =nwchemc_calculate_frequencies_detail_from_config()=
 
-The session variants use the same =ForceInput= and =PotentialResult= messages. They are the preferred path for repeated geometry steps with fixed topology. When rgpot changes atom count or ordered species but keeps the same NWChem method parameters, call =nwchemc_session_reset_topology()= before submitting the new step so the session accepts and records the new topology explicitly. =nwchemc_session_calculate_frequencies_detail()= is the raw-buffer session path for callers that want frequencies, intensities, normal modes, projected vibration lists, and thermochemistry without unpacking =PotentialResult=.
+The session variants use the same =ForceInput= and =PotentialResult= messages. They are the preferred path for repeated geometry steps with fixed topology. When rgpot changes atom count or ordered species but keeps the same NWChem method parameters, call =nwchemc_session_reset_topology()= before submitting the new step so the session accepts and records the new topology explicitly. =nwchemc_session_calculate_frequencies_detail()= is the raw-buffer session path for callers needing frequencies, intensities, normal modes, projected vibration lists, and thermochemistry without decoding =PotentialResult=.
 
 * Periodic cells
-For rgpot periodic calculations, put the 3x3 cell vectors in =ForceInput.box= for every periodic step. That is the path used by the energy, forces, gradient, stress, Hessian, dipole, polarizability, quadrupole, optimization, and frequency result-carrier calls.
+For rgpot periodic calculations, put the 3-by-3 cell vectors in =ForceInput.box= for every periodic step. That is the path used by the energy, forces, gradient, stress, Hessian, dipole, polarizability, quadrupole, optimization, and frequency result-carrier calls.
 
-=PotentialConfig.nwchem.inputStanzas[].simulationCell= remains useful for static NWChem/NWPW configuration such as grids, lattice names, and compact lattice directives. It does not replace =ForceInput.box= when rgpot needs a cell per geometry step.
+=PotentialConfig.nwchem.inputStanzas[].simulationCell= remains useful for static NWChem/NWPW configuration such as grids, lattice names, and compact lattice directives. When rgpot needs a distinct cell per geometry step, =ForceInput.box= carries that step-local cell.
 
 * Units
 =NWChemCResult.energy_h= is always Hartree. =PotentialResult= follows the unit fields in =ForceInput=:
@@ -88,16 +88,16 @@ For rgpot periodic calculations, put the 3x3 cell vectors in =ForceInput.box= fo
 | =PotentialResult.entropy=              | cal/mol-K                                         |
 | =PotentialResult.heatCapacityCv=       | cal/mol-K                                         |
 
-Raw gradient calls and =PotentialResult.gradient= return the NWChem nuclear derivative sign. Raw force calls and =PotentialResult.forces= return the negative derivative.
+Raw gradient calls and =PotentialResult.gradient= return the NWChem nuclear derivative sign. By contrast, force buffers and =PotentialResult.forces= carry the negated derivative.
 
 =ForceInput.hasCharge= / =ForceInput.charge= and =ForceInput.hasMultiplicity= / =ForceInput.multiplicity= override the session configuration for a step. Unset flags keep the values from =PotentialConfig.nwchem=.
 
-* Result Carrier Boundary
+* Output carrier scope
 =PotentialResult= is limited to values the bridge can read from stable NWChem embed/RTDB state and serialize with explicit units. That includes energies, derivatives, response tensors, optimized coordinates, vibrational modes, and frequency thermochemistry.
 
-Projected vibrational result lists are populated from NWChem projected frequency RTDB outputs when those outputs are present. They remain zero-filled for frequency runs that do not emit projected vibrational analysis.
+Projected vibrational output lists are populated from NWChem projected frequency RTDB outputs when those outputs are present. They remain zero-filled for frequency runs that omit projected vibrational analysis.
 
-Mulliken and population-analysis controls remain available in =PotentialConfig.nwchem=. They are not part of =PotentialResult= because the corresponding NWChem paths produce print/ECCE output and store control flags, not a stable per-atom RTDB result vector for the embed bridge.
+Mulliken and population-analysis controls remain available in =PotentialConfig.nwchem=. They stay outside =PotentialResult= because those NWChem paths produce print and =ecce= output while storing only control flags rather than a stable per-atom RTDB vector for the embed bridge.
 
 * Supported merge scope
 The rgpot merge path can wire the NWChem backend when it uses the data flow above and these probes are green:
@@ -108,7 +108,7 @@ The rgpot merge path can wire the NWChem backend when it uses the data flow abov
 | =ForceInput.energyUnit= / =ForceInput.lengthUnit= conversion for result-carrier energy, forces, gradient, Hessian, and optimized coordinates      | =tests/test_nwchem_rgpot_smoke.c=, =tests/test_nwchem_hessian.c= |
 | Session result carriers across repeated steps                                                                                                     | =tests/test_nwchem_session_result.c=                             |
 | Hessian, dipole, polarizability, quadrupole, optimize, and frequencies plus projected vibration, normal-mode, and thermochemistry result carriers | =tests/test_nwchem_rgpot_smoke.c=                                |
-| Periodic PSPW stress coordinate/session, ForceInput raw calls, result carriers, and unit conversion                                               | =tests/test_nwchem_stress.c=                                     |
+| Periodic Pseudopotential Plane-Wave (PSPW) stress coordinate/session, ForceInput raw calls, result carriers, and unit conversion                  | =tests/test_nwchem_stress.c=                                     |
 | PSPW pseudopotential energy, forces, and gradient one-shot/session result carriers, including Bohr/eV unit conversion                             | =tests/test_nwchem_pspw_pseudopotential_forces.c=                |
 | =ForceInput.box=, =ForceInput.charge=, and =ForceInput.multiplicity= RTDB storage                                                                 | =tests/test_nwchem_forceinput_cell_rtdb.c=                       |
 | Structured pseudopotential RTDB storage and pre-topology session reset from =PotentialConfig.nwchem=                                              | =tests/test_nwchem_potential_config_pseudopotential.c=           |
@@ -116,9 +116,9 @@ The rgpot merge path can wire the NWChem backend when it uses the data flow abov
 | Direct pseudopotential RTDB storage                                                                                                               | =tests/test_nwchem_pseudopotential_rtdb.c=                       |
 | Stub/parser ABI and result-carrier shape                                                                                                          | =tests/cmocka/test_embed_config_cmocka.c=                        |
 
-Molecular energy, forces, gradient, Hessian, dipole, polarizability, quadrupole, optimization, frequencies, normal modes, and frequency thermochemistry are covered by real-NWChem smoke tests. Periodic stress is covered by the PSPW stress smoke when rgpot is paired with an NWPW-enabled NWChem build. Molecular NWChem modules reject periodic geometries, so periodic coverage uses that NWPW-enabled path. The ABI, Cap'n Proto result shape, unit conversion path, and direct RTDB cell/state storage are still covered without a periodic-capable NWChem build.
+Real-NWChem smoke tests cover molecular energy, forces, gradient, Hessian, dipole, polarizability, quadrupole, optimization, frequencies, normal modes, and frequency thermochemistry. When paired with an NWPW-enabled NWChem build, the PSPW stress smoke covers periodic stress because molecular NWChem modules reject periodic geometries. Even without a periodic-capable NWChem build, the suite still exercises the ABI, Cap'n Proto carrier layout, unit conversion path, and direct RTDB cell/state storage.
 
-* Release gate
+* Release checklist
 A rgpot-side merge/pr release is at the wiring stage when:
 
 - rgpot serializes =PotentialConfig.nwchem= and =ForceInput= directly, with no schema adapter between the two repositories.
@@ -130,7 +130,7 @@ A rgpot-side merge/pr release is at the wiring stage when:
 - The installed package smoke =nwchem-installed-cmake-consumer= compiles and links the =PotentialResult= sizing and calculation ABI against the same NWChem build used for the real probe suite, then runs invalid-input ABI checks across rgpot result-carrier, raw ForceInput, session, and coordinate entry points.
 - The installed package smoke =nwchem-installed-pkgconfig-consumer= compiles and links the same =PotentialResult= ABI when rgpot uses pkg-config for discovery, then runs the same invalid-input ABI checks.
 
-Run the release gate against the real-NWChem Meson build:
+Run the release check against the real-NWChem Meson build:
 
 #+begin_src sh
 python3 scripts/rgpot_release_gate.py --build-dir <real-nwchem-builddir>

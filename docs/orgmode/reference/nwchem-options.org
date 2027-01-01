@@ -1,4 +1,4 @@
-#+TITLE: NWChem Option Mapping
+#+TITLE: NWChem option mapping
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:t
 
 * Contract
@@ -7,14 +7,14 @@ Every caller sends the same Cap'n Proto schema to the C ABI.
 The schema provides typed fields for common runtime controls and structured
 stanzas for NWChem input blocks.
 
-* Top-Level Fields
+* Top-level fields
 | Field | NWChem role |
 |-------+-------------|
 | ~basis~ | Basis name passed to the embed bridge, for example ~sto-3g~ or ~def2-svp~. |
-| ~theory~ | Main task family, for example ~scf~ or ~dft~. Any NWChem task name is passed on as written. |
-| ~scfType~ | SCF type (~rhf~, ~uhf~, ~rohf~), or for DFT the terms of NWChem's ~xc~ line, such as ~b3lyp~ or ~xpbe96 cpbe96~, or one of ~blyp~, ~bp86~, ~lda~ and ~pbe~. Another name is refused. ~rhf~ is the default and asks for nothing: see [[#spin-state][Spin State]]. |
+| ~theory~ | Main task family, for example ~scf~ or ~dft~. Any NWChem task name passes through as written. |
+| ~scfType~ | Self-Consistent Field (SCF) type (~rhf~, ~uhf~, ~rohf~), or for Density Functional Theory (DFT) the terms of NWChem's ~xc~ line, such as ~b3lyp~ or ~xpbe96 cpbe96~, or one of ~blyp~, ~bp86~, ~lda~ and ~pbe~. Another name is refused. ~rhf~ is the default and asks for nothing: see [[#spin-state][Spin state]]. |
 | ~charge~ | Molecular charge. |
-| ~multiplicity~ | Spin multiplicity, with values below one normalized to singlet for the embed call. With Hartree-Fock a value above one sets the number of open shells, also over ~nopen~ of an ~scf~ stanza or an input block. With ~pspw~, ~band~ and ~paw~ a value above one sets their multiplicity and separate orbitals for the two spins, also over ~mult~ and ~dft~ of an ~nwpw~ stanza or an input block. |
+| ~multiplicity~ | Spin multiplicity, with values below one normalized to singlet for the embed call. With Hartree-Fock a value above one sets the number of open shells, also over ~nopen~ of an ~scf~ stanza or an input block. With ~pspw~, ~band~ and ~paw~, values exceeding one configure their multiplicity and separate spin orbitals, overriding ~mult~ and ~dft~ in an ~nwpw~ stanza or input block. |
 | ~task~ | User task label, normally ~gradient~ for the current ABI call. |
 | ~title~ | Optional NWChem title/start prefix. |
 | ~memoryMb~ | Memory request in MiB; zero keeps the NWChem/runtime default. |
@@ -25,16 +25,18 @@ stanzas for NWChem input blocks.
 | ~inputStanzas~ | Structured NWChem input blocks. |
 | ~inputBlocks~ | Raw NWChem input text applied after structured stanzas. |
 
-* Configuration Model (typed vs escape hatch)
-NWChem has a very large input/RTDB surface. This project models configuration in
-layers inside a single Cap'n Proto schema (~schema/Potentials.capnp~ only—no
-parallel TOML/JSON/YAML config language):
+* Configuration model (typed vs escape hatch)
+NWChem exposes a large input and run-time database (RTDB) surface. This project
+models configuration in layers inside a single Cap'n Proto schema
+(~schema/Potentials.capnp~ only, with no parallel ~TOML~, ~JSON~, or ~YAML~
+config language):
 
-1. *Top-level ~NWChemParams~ fields* — embed/ABI-critical knobs consumed by
-   ~nwchemc_set_params~ / embed bridge (~basis~, ~theory~, ~charge~, dirs, ...).
-2. *Structured ~NWChemInputStanza~ kinds* — high-traffic input blocks with stable
+1. Top-level ~NWChemParams~ fields: embed/ABI-critical knobs consumed by
+   ~nwchemc_set_params~ and the embed bridge (~basis~, ~theory~, ~charge~,
+   directories, and related controls).
+2. Structured ~NWChemInputStanza~ kinds: high-traffic input blocks with stable
    NWChem syntax and dedicated renderers in ~src/nwchemc_params.c~.
-3. *Escape hatches* — everything else remains valid NWChem configuration via:
+3. Escape hatches: everything else remains valid NWChem configuration via:
    - ~NWChemInputStanza.raw~ / ~inputBlocks~ (literal input fragments),
    - ~NWChemSetDirective~ (~set key value~ RTDB/input directives),
    - ~NWChemModuleStanza~ with ~NWChemModuleName~ + directives, or ~customName~,
@@ -44,7 +46,7 @@ The intern inventory (~schema/inventory/nwchem_features.json~) mirrors every
 module enum, stanza kind, top-level field, and public ABI symbol. Regenerate
 with ~pixi run inventory-gen~; validate with ~pixi run inventory-check~.
 
-* Structured Stanzas
+* Structured stanzas
 | Stanza | Cap'n Proto type | NWChem text emitted |
 |--------+------------------+---------------------|
 | Generic block | ~NWChemGenericStanza~ | ~name~, one directive per line, then ~end~. |
@@ -52,16 +54,16 @@ with ~pixi run inventory-gen~; validate with ~pixi run inventory-check~.
 | RTDB set | ~NWChemSetDirective~ | ~set key [type] value...~. |
 | DFT | ~NWChemDftStanza~ | ~dft~, typed DFT controls, extra directives, then ~end~. |
 | SCF | ~NWChemScfStanza~ | ~scf~, vectors/maxiter/thresh/tol2e/noprint, directives, ~end~. |
-| CCSD | ~NWChemCcsdStanza~ | ~ccsd~, scalar controls and directives, then ~end~. |
-| TCE | ~NWChemTceStanza~ | ~tce~, coupled-cluster/CI/MBPT/EOM controls, directives, then ~end~. |
-| MRCCDATA | ~NWChemMrccDataStanza~ / ~mrccData~ | ~mrccdata~, MRCC roots, active space, references, directives, then ~end~. |
+| Coupled-Cluster Singles and Doubles (CCSD) | ~NWChemCcsdStanza~ | ~ccsd~, scalar controls and directives, then ~end~. |
+| Tensor Contraction Engine (TCE) | ~NWChemTceStanza~ | ~tce~, coupled-cluster, configuration interaction (~ci~), Many-Body Perturbation Theory (MBPT), and Equation-of-Motion (EOM) controls, directives, then ~end~. |
+| ~mrccdata~ | ~NWChemMrccDataStanza~ / ~mrccData~ | ~mrccdata~, Multi-Reference Coupled Cluster (MRCC) roots, active space, references, directives, then ~end~. |
 | Task line | ~NWChemTaskStanza~ | ~task [theory] [operation] [ignore]~ (explicit deck task). |
 | Driver | ~NWChemDriverStanza~ | ~driver~, maxiter/tight/loose/gmax/grms/xmax/xrms/xyz, directives, ~end~. |
 | Property | ~NWChemPropertyStanza~ | ~property~, dipole/mulliken/quadrupole, directives, ~end~. |
-| Basis block | ~NWChemBasisStanza~ | ~basis [spherical]~, optional ~* library~, ECP line, directives, ~end~. |
+| Basis block | ~NWChemBasisStanza~ | ~basis [spherical]~, optional ~* library~, Effective Core Potential (ECP) line, directives, ~end~. |
 | Geometry meta | ~NWChemGeometryStanza~ | ~geometry~ header (units/symmetry/noautosym); atom coords via C ABI. |
 | Known module | ~NWChemModuleStanza~ | A selected NWChem module block, tokenized directives, then ~end~. |
-| NWPW cutoff | ~NWChemNwpwStanza~ | ~nwpw~, cutoff controls, extra directives, then ~end~. |
+| NWChem Plane-Wave (NWPW) cutoff | ~NWChemNwpwStanza~ | ~nwpw~, cutoff controls, extra directives, then ~end~. |
 | Brillouin zone | ~NWChemBrillouinZoneStanza~ / ~brillouinZone~ | ~nwpw~, ~monkhorst-pack~, optional ~brillouin_zone~, then ~end~. |
 | Simulation cell | ~NWChemSimulationCellStanza~ / ~simulationCell~ | ~nwpw~, nested ~simulation_cell~, then ~end~. |
 | Pseudopotential | ~NWChemPseudopotentialStanza~ | ~nwpw~, ~pseudopotentials~, library entries, extra directives, then ~end~. |
@@ -79,7 +81,8 @@ has a direct RTDB/API path.
 1. ~nwchemc_params_extract_direct_dft~ reads ~xc~, ~direct~, smearing, and ~iterations~
    (RTDB ~dft:iterations~ on embed; omitted from embed render text).
    ~nwchemc_params_extract_direct_dft_extended~ promotes convergence
-   (~dft:e_conv~/~d_conv~/~g_conv~), ~odft~ (~dft:ipol=2~, ~dft:scftype=UHF~), DIIS (~dft:diis~/~nfock~),
+   (~dft:e_conv~/~d_conv~/~g_conv~), ~odft~ (~dft:ipol=2~, ~dft:scftype=UHF~),
+   Direct Inversion in the Iterative Subspace (DIIS) (~dft:diis~/~nfock~),
    level shift (~dft:rlshift~), and DFT vectors (~dft:input/output vectors~).
    ~NWChemDftStanza.grid~ is typed but remains text-emitted on full and embed
    (no stable multi-token RTDB key). Prefer ~NWChemDftGridSpec~ (~gridSpec~) for
@@ -114,8 +117,8 @@ through ~rtdb_cput~ before method state is applied.
 ~nw_inp_from_character~ for gradient, Hessian, dipole, quadrupole, and stress
 calls.
 The older single ~value~ field remains valid for one text value. Literal NWChem
-text remains available for parser-specific ~set~ syntax that does not fit this
-typed value carrier.
+text remains available for parser-specific ~set~ syntax outside this typed
+value carrier.
 
 ~nwchemc_params_extract_direct_ccsd~ reads classic ~NWChemCcsdStanza~ scalar
 controls. Full-deck rendering emits ~ccsd~ text lines; embed rendering omits
@@ -144,15 +147,15 @@ Every CCSD run starts from the MP2 amplitudes. NWChem by itself continues from
 the amplitude file of the run before, and a run repeated at one geometry can
 leave NaN there. ~set ccsd:restart logical .true.~ selects the file again.
 
-~NWChemTceStanza~ reads the Tensor Contraction Engine coupled-cluster surface
-from the same Cap'n Proto message. Full-deck rendering emits a ~tce~ block.
-Embed rendering omits promoted TCE lines and writes typed ~tce:*~ RTDB entries
-directly. ~method~ is the exact NWChem input token a deck should show
+Alongside classic CCSD, ~NWChemTceStanza~ reads the TCE coupled-cluster surface
+from the same Cap'n Proto message. Full-deck rendering emits a ~tce~ block,
+whereas embed rendering omits promoted TCE lines and writes typed ~tce:*~ RTDB
+entries directly. ~method~ is the exact NWChem input token a deck should show
 (examples include ~ccsd(t)~, ~cr-ccsd(t)~, ~creomsd(t)~, ~bwccsd~). For known
-NWChem method tokens, the direct embed path derives the normalized RTDB fields
+NWChem tokens, the direct embed path derives the normalized RTDB fields
 (~model~, ~perturbative~, ~ccsdVariant~, ~noTriplesSingles~, ~left~, and
-~mrcc~ where the NWChem parser does). Explicit normalized fields override
-derived method values.
+~mrcc~ where the NWChem parser does). Unlike raw text decks, explicit
+normalized fields override those derived values.
 
 | Field(s) | NWChem text | Embed RTDB key(s) |
 |----------+-------------+-------------------|
@@ -278,7 +281,7 @@ RTDB values directly:
 | ~useGridComparison~ | ~use_grid_cmp true~ or ~false~ | ~nwpw:use_grid_cmp~ |
 | ~director~ | ~director~, ~director true~, or ~director false~ | ~nwpw:use_director~ |
 | ~directorFilename~ | filename token in ~director <filename>~ | ~nwpw:director_filename~ |
-| ~cellExpandX~, ~cellExpandY~, ~cellExpandZ~ | ~expand_cell <x> <y> <z>~; omitted axes default to ~1~ | ~nwpw:cell_expand~ |
+| ~cellExpandX~, ~cellExpandY~, ~cellExpandZ~ | ~expand_cell <x> <y> <z>~; omitted directions default to ~1~ | ~nwpw:cell_expand~ |
 | ~mappingSet~, ~mapping~, ~mappingAlias~ | ~mapping [value]~, ~1d-slab~, ~2d-hilbert~, or ~2d-hcurve~; omitted ~mapping~ value defaults to ~1~ | ~nwpw:mapping~ |
 | ~rotation~ | ~rotation true~ or ~false~ | ~nwpw:rotation~ |
 | ~lmaxMultipole~ | ~integrate_mult_l <value>~ | ~nwpw:lmax_multipole~ |
@@ -309,14 +312,14 @@ RTDB values directly:
 Callers still send one ~NWChemParams~ message; there is no second public config
 struct.
 
-Simple named NWPW functionals also reset the associated SIC/HFX RTDB switches
-and parameters that ~nwpw_input.F~ initializes for named functionals:
+Simple named NWPW functionals also reset the Self-Interaction Correction (SIC)
+and Hartree-Fock Exchange (HFX) RTDB switches initialized by ~nwpw_input.F~:
 ~pspw:SIC_all~, ~pspw:HFX~, ~band:HFX~, ~pspw:SIC_xc_parameter~,
 ~pspw:SIC_h_parameter~, ~pspw:HFX_parameter~, and ~band:HFX_parameter~.
 The special ~exchange_correlation new ...~ grammar remains represented with
 ~directives~ or raw text because it carries a nested functional definition.
 
-* DFT Controls
+* DFT controls
 ~NWChemDftStanza~ provides typed fields for common DFT setup:
 
 | Field | Full deck text | Embed apply path |
@@ -335,31 +338,35 @@ The special ~exchange_correlation new ...~ grammar remains represented with
 
 ~vectorsInput~ names the start of the first run of a configuration: an orbital
 file, or ~atomic~ for the superposed densities of the atoms. Without it, that
-run starts from the orbital file in ~permanentDir~ if the file holds the same
+run starts from the orbital file in ~permanentDir~ if the file matches the same
 electronic state, and else from the atoms. Each later run of the configuration
 starts from the orbitals of the run before it, until the molecule, the charge or
-the multiplicity changes: that run starts like the first one. The same holds for
-~vectors input~ in an input block and for the SCF stanza. A gradient that fails
-is repeated once from the atoms.
+the multiplicity changes: that run starts like the first one. The same rule
+applies to ~vectors input~ in an input block and to the SCF stanza. A gradient
+that fails is repeated once from the atoms.
 
-The electronic state is the number of electrons, the number of open shells, and
+The electronic state consists of the electron count, the open-shell count, and
 whether the two spins share their orbitals. From the orbitals of another state
-NWChem can converge to another solution, with a higher or a lower energy, so the
-result would depend on the calculations before it.
+NWChem can converge to another solution with a higher or lower energy, so the
+result would depend on prior calculations.
 
-A file named by ~vectorsInput~ is used as it is. This is a way to a UHF singlet
-with broken spin symmetry, such as that of O_{2}, which the start from the atoms
-does not find: name the orbital file of the triplet.
+A file named by ~vectorsInput~ is used verbatim. Passing an explicit orbital
+file reaches an unrestricted Hartree-Fock (UHF) singlet with broken spin
+symmetry, such as O_{2}, which starting from atomic densities misses: pass the
+orbital file of the triplet.
 
-Fermi smearing and related occupancy controls can also be expressed with
-~NWChemSetDirective~, for example RTDB keys under ~dft:*~, or with explicit DFT
-directives when the NWChem input syntax requires them.
+Beyond explicit orbital files, Fermi smearing and related DFT occupancy
+controls can also be expressed with ~NWChemSetDirective~, for example RTDB keys
+under ~dft:*~, or with explicit DFT directives when the NWChem input syntax
+requires them.
 
-* Module Coverage
+* Module coverage
 ~NWChemModuleStanza~ gives callers a typed module selector instead of a free
 text block name. It covers the curated NWChem input-handler set represented in
-~NWChemModuleName~, including molecular, relativistic, DFT/TDDFT, NWPW/PSPW,
-optimization, property, solvation, task, utility, and XTB input handlers.
+~NWChemModuleName~, including molecular, relativistic, DFT,
+Time-Dependent Density Functional Theory (TDDFT), NWPW,
+Pseudopotential Plane-Wave (PSPW), optimization, property, solvation, task,
+utility, and Extended Tight-Binding (XTB) input handlers.
 
 Each module stanza carries ~NWChemDirective~ entries, so a language binding can
 construct NWChem input without concatenating block text. ~customName~ remains
@@ -367,7 +374,7 @@ available for NWChem modules not yet enumerated by the schema.
 ~tests/test_schema_module_coverage.py~ guards the enum against losing the
 handler names derived from the local NWChem source tree.
 
-* SCF Controls
+* SCF controls
 ~NWChemScfStanza~ covers common HF/SCF setup that complements top-level
 ~scfType~ (rhf/uhf/...). Typed fields:
 
@@ -384,18 +391,20 @@ handler names derived from the local NWChem source tree.
 | ~lock~ / ~adapt~ / ~noscf~ | toggle keywords | ~scf:lock~ / ~adapt~ / ~noscf~; omitted from embed render |
 | ~noprint~ | ~noprint~ | Text on full and embed (no single RTDB flag) |
 | ~convergence.mode~ | ~convergence tight\|loose\|default\|energy\|density\|gradient~ | Typed logical card; text on embed (no single RTDB mode key) |
-| ~semidirect.enabled~ / ~filesize~ / ~memsize~ | ~semidirect [filesize n] [memsize m]~ | Sizes → RTDB ~int2e:filesize~ / ~memsize~ (omit size tokens on embed). ~enabled~ alone (no sizes) emits ~semidirect~ on full and embed (no RTDB for the keyword). ~disabled~ is a no-op. |
+| ~semidirect.enabled~ / ~filesize~ / ~memsize~ | ~semidirect [filesize n] [memsize m]~ | Sizes -> RTDB ~int2e:filesize~ / ~memsize~ (omit size tokens on embed). ~enabled~ alone (no sizes) emits ~semidirect~ on full and embed (no RTDB for the keyword). ~disabled~ is a no-op. |
 | ~directives~ | Residual unmodeled SCF cards only | True escape hatch (not convergence/semidirect/primary knobs) |
 
-* Spin State
+* Spin state
 :PROPERTIES:
 :CUSTOM_ID: spin-state
 :END:
 The kind of Hartree-Fock wavefunction can be named by ~scfType~, by
-~wavefunctionType~ of an ~scf~ stanza, and by a line such as ~uhf~ of an input
-block. A name in any of them is used, also by the methods that start from
-Hartree-Fock. Two that differ are an error. The exception is ~rhf~ in ~scfType~:
-it is also the default, so it asks for nothing. RHF with open shells is ROHF.
+~wavefunctionType~ of an ~scf~ stanza, and by a line such as ~uhf~ in an input
+block. Any of those names applies to methods that start from Hartree-Fock. Two
+conflicting names fail with an error. One exception is ~rhf~ in ~scfType~:
+because it matches the default, it adds no constraint.
+Restricted Hartree-Fock (RHF) with open shells selects
+Restricted Open-Shell Hartree-Fock (ROHF).
 
 What NWChem 7.3.1 computes for open shells:
 
@@ -409,10 +418,10 @@ What NWChem 7.3.1 computes for open shells:
 | ~ccsd~, ~ccsd(t)~ | No: closed shells only |
 | ~pspw~, ~band~, ~paw~ | Yes |
 
-NWChem refuses the other cases, and the call returns its message. The ~tce~
-module has open-shell coupled cluster.
+NWChem refuses the other cases and returns its diagnostic message. The ~tce~
+module supports open-shell coupled cluster.
 
-* CCSD Controls
+* CCSD controls
 ~NWChemCcsdStanza~ covers classic molecular CCSD scalar controls from
 ~ccsd_input.F~:
 
@@ -430,49 +439,49 @@ module has open-shell coupled cluster.
 | ~oppositeSpinScale~ | ~fos <value>~ |
 | ~directives~ | Extra CCSD directives, including debug term switches. |
 
-* TCE Controls
-~NWChemTceStanza~ covers Tensor Contraction Engine coupled-cluster, CI, MBPT,
-EOM-CC, CR-EOMCC, TCE-MRCC, perturbative triples, frozen orbitals, active
-spaces, density/multipole controls, and EOM targeting through stable ~tce:*~
-RTDB keys from ~tce_input.F~. Use ~directives~ for parser-only print/debug
-keywords and method-specific cards that do not own a stable scalar RTDB key.
+* TCE controls
+~NWChemTceStanza~ maps stable ~tce:*~ RTDB keys from ~tce_input.F~ for TCE
+coupled-cluster, ~ci~, MBPT, EOM-CC, CR-EOMCC, TCE-MRCC, perturbative triples,
+frozen orbitals, active spaces, density/multipole controls, and EOM targeting.
+Use ~directives~ for parser-only print/debug keywords and method-specific cards
+lacking a stable scalar RTDB key.
 Numeric freeze counts use the direct ~tce:frozen core~ / ~tce:frozen virtual~
 path. Symbolic atomic freeze modes use ~freezeMode~ and remain in rendered input
-text because they do not correspond to fixed scalar counts at the C ABI boundary.
+text because symbolic modes map dynamically rather than to fixed scalar counts
+at the C ABI boundary.
 The ~dipole~, ~quadrupole~, and ~octupole~ keywords promote to
 ~tce:left = true~ plus the matching ~tce:multipole~ level in embed calls.
 
-* MRCCDATA Controls
+* MRCCDATA controls
 ~NWChemMrccDataStanza~ covers the companion ~mrccdata~ block used by TCE MRCC
 calculations through the ~mrccData~ input stanza kind. Typed fields render
 ~root~, ~cas~, ~nref~, reference occupation strings, ~se4t~,
 ~no_aposteriori~, ~subgroupsize~, ~improvetiling~, and ~usspt~. The embed path
-leaves this stanza in rendered input text because the repo does not establish a
-stable direct RTDB/API path for MRCC reference data. ~directives~ remain
-available for extra MRCCDATA cards.
+leaves this stanza in rendered input text because MRCC reference data stays on
+the text-input path. ~directives~ remain available for extra ~mrccdata~ cards.
 
-* Task / Driver / Property / Basis / Geometry Stanzas
-- *Task* (~NWChemTaskStanza~): emit an explicit ~task theory operation~ line when
-  building a multi-task deck. Embed callers usually rely on top-level ~theory~ +
-  ~task~ only; this stanza is for full-input generation. Embed rendering omits
-  task stanzas because the C ABI entry point writes ~task:theory~ and
+* Task, driver, property, basis, and geometry stanzas
+- Task (~NWChemTaskStanza~): emit an explicit ~task theory operation~ line when
+  building a multi-task deck. Embed callers typically rely on top-level ~theory~
+  and ~task~ only; this stanza targets full-input generation. Embed rendering
+  omits task stanzas because the C ABI entry point writes ~task:theory~ and
   ~task:operation~ directly for the requested energy, gradient, force, or
   Hessian call. Dipole calls write the energy operation and read the dipole
-  vector from RTDB. Quadrupole calls write the energy operation, load geometry
+  vector from RTDB. Quadrupole calls run an energy evaluation, load geometry
   and AO basis handles from RTDB, initialize the integral package for that
-  basis, and call ~hnd_mtpole2~ directly for the six traceless components.
-- *Driver* (~NWChemDriverStanza~): geometry optimization controls. Full input
+  basis, and invoke ~hnd_mtpole2~ directly for the six traceless components.
+- Driver (~NWChemDriverStanza~): geometry optimization controls. Full input
   emits ~maxiter <n>~, ~tight~, ~loose~, and explicit ~gmax~ / ~grms~ /
   ~xmax~ / ~xrms~ values. Embed writes ~driver:nptopt~ and the
   ~driver:gmax_tol~ / ~driver:grms_tol~ / ~driver:xrms_tol~ /
   ~driver:xmax_tol~ values directly, and keeps ~xyz~ path plus extra directives
   as driver text.
-- *Property* (~NWChemPropertyStanza~): common property keywords (~dipole~,
+- Property (~NWChemPropertyStanza~): common property keywords (~dipole~,
   ~mulliken~, ~quadrupole~) plus extra directives.
-- *Basis* (~NWChemBasisStanza~): structured ~basis~ block when top-level ~basis~
+- Basis (~NWChemBasisStanza~): structured ~basis~ block when top-level ~basis~
   string alone is insufficient (spherical, segment library line, ECP token,
   per-element directives). Embed still applies top-level ~basis~ via the bridge.
-- *Geometry* (~NWChemGeometryStanza~): block *metadata only* (units, symmetry,
+- Geometry (~NWChemGeometryStanza~): block *metadata only* (units, symmetry,
   noautosym/noautoz/center). Nuclear coordinates always come from the C ABI
   (~positions_ang~, ~atomic_numbers~), not Cap'n Proto atom lists.
 
@@ -551,8 +560,8 @@ Simple ~exchangeCorrelation~ names use the direct RTDB path. Use
 | ~zoneFftName~ | top-level ~zone_fft_name <name>~ | ~band_fft:zone_name~ |
 | ~directives~ | Extra nested ~brillouin_zone~ directives | full-input text path |
 
-The embed path generates Monkhorst-Pack k-vectors directly from the numeric grid
-and stores the RTDB state read by NWChem's NWPW/BAND code. Explicit
+The embed path writes Monkhorst-Pack k-vectors directly from the numeric grid
+into the RTDB state read by NWChem's NWPW and ~band~ modules. Explicit
 ~kVectors[]~ entries are also stored as numeric RTDB arrays. A zero
 ~weight~ maps to NWChem's omitted-weight default of ~-1.0~. Negative grid
 dimensions select the NWChem no-time-reversal convention and store signed
@@ -574,8 +583,8 @@ dimensions select the NWChem no-time-reversal convention and store signed
 | ~directives~ | Extra nested ~simulation_cell~ directives | full-input text path |
 
 The embed path writes numeric cell state through typed RTDB values and omits the
-promoted ~simulation_cell~ text block. ~latticeVectorsBohr~ is a flat 3x3 list
-in Bohr and must contain either zero values or exactly nine values.
+promoted ~simulation_cell~ text block. ~latticeVectorsBohr~ is a flat 3-by-3
+list in Bohr and must contain either zero values or exactly nine values.
 
 ~NWChemPseudopotentialStanza~ provides a structured representation for NWPW
 pseudopotential selection:
@@ -611,14 +620,13 @@ records for the final C/Fortran call into NWChem. When ~allElements~ is true,
 the renderer and embed direct path use NWChem's ~*~ target, which maps to
 fallback RTDB keys such as ~*:pspw_library~, ~*:pspw_library_type~, and
 ~*:paw_library~.
-~pspSpin~ is structured so callers do not need a free-form directive for the
-common ~pspspin~ reset. In embed mode, ~pspSpin = disabled~ writes
-~nwpw:pspspin~ = false and ~nwpw:pspspin_count~ = 0 directly, matching
-~nwpw_input.F~. ~semicoreSmall~ writes the
-~nwpw:psp:semicore_small~ logical key used by NWPW semicore force and stress
-kernels, rendering as a top-level ~set~ directive in full decks and as a typed
-RTDB value in embed mode. ~spinRules~ cover the indexed ~pspspin up/down~
-spin-scaling grammar without using free-form directives. Full-deck rendering emits lines
+~pspSpin~ is structured so callers avoid free-form directives for the common
+~pspspin~ reset. In embed mode, ~pspSpin = disabled~ writes ~nwpw:pspspin~ =
+false and ~nwpw:pspspin_count~ = 0 directly, matching ~nwpw_input.F~.
+~semicoreSmall~ writes the ~nwpw:psp:semicore_small~ logical key used by NWPW
+semicore force and stress kernels. Full decks emit a top-level ~set~ directive,
+and embed mode writes a typed RTDB value. ~spinRules~ cover the indexed
+~pspspin up/down~ spin-scaling grammar without using free-form directives. Full-deck rendering emits lines
 such as ~pspspin up p 1.25 1 3~ and
 ~pspspin not_m 0 down d 0.75 2~. Embed rendering omits those lines and writes
 ~nwpw:pspspin~ = true, ~nwpw:pspspin_count~, and indexed RTDB entries with
@@ -646,7 +654,7 @@ spin-scaling rules.
 | angular momentum | ~nwpw:uterm_l:_000001~ |
 | ion indices | ~nwpw:uterm_ions:_000001~ |
 
-* ABI Entry Points
+* ABI entry points
 | Symbol | Intern id | Stub | Embed |
 |--------+-----------+------+-------|
 | ~nwchemc_set_params~ | ~abi.nwchemc_set_params~ | fails non-zero | applies Cap'n Proto params |
@@ -772,12 +780,12 @@ spin-scaling rules.
 | ~nwchemc_last_error~ | ~abi.nwchemc_last_error~ | stub unavailable message | config diagnostic or empty |
 | ~nwchemc_finalize~ | ~abi.nwchemc_finalize~ | no-op | finalize owned runtime |
 
-* Feature Inventory
+* Feature inventory
 Machine-readable intern tables:
 
-- ~schema/inventory/nwchem_features.json~ — modules, stanzas, params fields,
+- ~schema/inventory/nwchem_features.json~: modules, stanzas, params fields,
   schema fields, ABI
-- ~include/nwchemc_features.h~ / ~src/nwchemc_features.c~ — C intern/query API
+- ~include/nwchemc_features.h~ / ~src/nwchemc_features.c~: C intern/query API
 
 #+begin_src bash
 pixi run inventory-check
@@ -787,14 +795,14 @@ meson test -C build feature-driver --print-errorlogs
 #+end_src
 
 ~tools/nwchemc_feature_driver.c~ (Meson test ~feature-driver~) exercises intern
-counts/lookup and stub ABI through shipped ~nwchemc_*~ symbols. Modes:
+counts/lookup and stub ABI through public ~nwchemc_*~ symbols. Modes:
 ~inventory~, ~stub-abi~, ~validate~, ~all~.
 
 Every struct field also has a ~field.<Struct>.<field>~ intern id, e.g.
 ~field.NWChemTceStanza.quadrupole~. The ~params.<field>~ rows remain a
 top-level convenience index for ~NWChemParams~.
 
-* Coverage Model
+* Coverage model
 Typed fields cover the ABI-critical method, charge, multiplicity, directory,
 DFT smearing controls, NWPW Brillouin-zone grids, and NWPW pseudopotential
 library selection and semicore controls.
@@ -804,79 +812,86 @@ The generic stanza and directive model represents arbitrary named NWChem blocks
 without requiring a raw string.
 The Brillouin-zone, simulation-cell, and pseudopotential stanzas cover k-point
 grids (~stanza.brillouinZone~), NWPW periodic cell state
-(~stanza.simulationCell~), and library/file PSP entries
+(~stanza.simulationCell~), and library/file pseudopotential entries
 (~stanza.pseudopotential~).
-The v1.3.0 parity batch adds typed stanzas for relativistic methods
-(~stanza.relativistic~: ZORA, Douglas-Kroll, X2C selection with spin-orbit and
-cutoff controls), COSMO implicit solvation (~stanza.cosmo~: dielectric,
-named solvent, radii, BEM controls), SMD solvation parameters (~stanza.smd~),
-geometry constraints (~stanza.constraints~: fixed atoms, bond/angle/torsion
-targets, springs), vibrational thermochemistry (~stanza.vib~: temperature
-grid, pressure, Hessian reuse, isotope masses), and external point charges
-(~stanza.bq~: inline charges or load file, optional forces). DFT dispersion
-gains a typed ~NWChemDftDisp~ field on the dft stanza. Batch 2 adds cube and
-density output (~stanza.dplot~: gaussian cube, civecs, LimitXYZ, spin,
-orbitals) and ESP/RESP charges (~stanza.esp~: recalculate, range, probe,
-spacing, restraint). Batch 3 adds Born-Oppenheimer dynamics
-(~stanza.qmd~: step count, timestep, target temperature, thermostat), Raman
-intensity controls (~stanza.raman~: normal/dynamic mode, frequency window),
-and fractional occupations (~stanza.fon~: partial set, electrons, spin
-channel, electronic temperature). Batch 4 keywords come straight from the
-NWChem parsers: nudged elastic band (~stanza.neb~: nbeads, kbeads spring
-constant, maxiter, stepsize, trust radius, nhist, algorithm, reset, the
-loose/default/tight presets, and explicit gmax/grms/xmax/xrms criteria map
-1:1 onto ~neb:*~ RTDB keys in ~neb_input.F~) and constrained DFT
-(~dft.cdft~: per-line atom ranges with a charge or spin target plus the
-trailing ~convergence~ and ~pop~ becke/mulliken/lowdin directives from
-~cdft_inp.F~). Batch 5 adds the zero-temperature string method
-(~stanza.stringMethod~: nbeads, maxiter, stepsize, tol, interpol, nhist,
-algorithm, print_shift, freeze1/freezen, hasmiddle, impose, reset,
-xyz_path, serial/parallel mode; each keyword maps onto a ~string:*~ RTDB
-key in ~string_input.F~) and deepens ~stanza.tddft~ with the remaining
-~tddft_input.F~ spectroscopy switches: cdspectrum, giao, velocity, civecs,
-transden, the ~ewin~ energy window, and excited-state gradient roots via
-the ~grad~ subblock. Batch 6 adds molecular GW (~stanza.gw~: evgw/evgw0
-with iteration counts, cdgw/analytic method with Gauss-Legendre grid,
-graph/newton quasiparticle solvers, convergence threshold in eV,
-per-spin occ/vir state windows, first, ncap, eta, rpa, diag, core; all
-~gw:*~ RTDB keys from ~gw_input.F~) and electron-transfer coupling
-(~stanza.etrans~: reactant/product movecs, tol2e screening, fock/nofock
-two-electron method, fmo; ~et:*~ keys from ~et_input.F~). The common
-overlay also lowers ~common.vanDerWaalsS6~ onto the ~dft:vdw~ scaling
-factor. Batch 7 adds 3D-RISM solvation (~stanza.rism~: permittivity, tau,
-temperature, tolerance, lambda coupling, DIIS subspace, radial grid size,
-closure kind, vdw combination rule and parameter file; ~rism:*~ keys from
-~rism_input.F~; solute/solvent subblocks stay literal directives) and the
-discrete interaction model (~stanza.dimQm~: frequency-dependent response,
-algorithm, induced-dipole tolerance, finite efield vector, localfield,
-noresp, none/exp/erf screening with factor, noseed, debug,
-printatomicdipoles; ~dimqm:*~ keys from ~dimqm_input.F~). Batch 8 covers the nwpw-nested
-blocks: metadynamics (~stanza.metadynamics~: typed collective variables
-for bond/angle/dihedral with bare atom indices and coord_number with
-index groups plus n/m/r0 switching, per-CV hill height w, width sigma,
-range and nrange grids, tempered, boundary, potential_filename,
-print_shift; grammar from ~metadynamics_input.F~) and cell optimization
-(~stanza.cellOptimize~: cell_name, all/lattice/lattice_vectors strategy,
-optimize_lattice and optimize_lattice_vectors token subsets,
-lattice_tolerances, cycles; ~cell_optimize:*~ keys from
-~cell_optimize_input.F~); both render nested inside "nwpw ... end".
-Renderer and embed promotion for these stanzas track the parity epic.
-Batch 9 covers the driver-adjacent optimizers: the Gonzalez-Schlegel
-minimum-energy-path block (~stanza.mepgs~: stride, maxmep IRC points,
-per-point maxiter, inhess, evib, forward/backward/both direction,
-opttol, eprec, xyz trajectory output, mswg mass-weighted coordinates;
-~mepgs:*~/~gsopt:*~/~ircgs:mswg~ RTDB keys from ~mepgs_input.F~) and the
-trust-region optimizer (~stanza.tropt~: opttol, eprec, trust radius,
-maxiter, inhess, lbfgs with mh history depth, linopt, qstep/noqstep
-toggle, moddir/modsad saddle following, redoautoz, loose/default/tight
-convergence presets plus explicit gmax/grms/xmax/xrms tolerances, xyz;
-~tropt:*~ keys from ~tropt_input.F~).
+
+The v1.3.0 parity waves expand typed stanza coverage across nine batches.
+The first wave adds relativistic calculations (~stanza.relativistic~:
+Zeroth-Order Regular Approximation (ZORA), Douglas-Kroll, and ~x2c~ selection
+with spin-orbit and cutoff controls), Conductor-like Screening Model (COSMO)
+implicit solvation (~stanza.cosmo~: dielectric, named solvent, radii, and
+Boundary Element Method (BEM) controls), Solvation Model based on Density (SMD)
+parameters (~stanza.smd~), geometry constraints (~stanza.constraints~: fixed
+atoms, bond/angle/torsion targets, springs), vibrational thermochemistry
+(~stanza.vib~: temperature grid, pressure, Hessian reuse, isotope masses),
+external point charges (~stanza.bq~: inline charges or load file, optional
+forces), and typed DFT dispersion (~NWChemDftDisp~ on the dft stanza).
+Next, cube and density output (~stanza.dplot~: gaussian cube, civecs, LimitXYZ,
+spin, orbitals) and Electrostatic Potential (ESP) /
+Restrained Electrostatic Potential (RESP) charges (~stanza.esp~: recalculate,
+range, probe, spacing, restraint) join the schema.
+A third wave introduces Born-Oppenheimer dynamics (~stanza.qmd~: step count,
+timestep, target temperature, thermostat), Raman intensity controls
+(~stanza.raman~: normal/dynamic mode, frequency window), and fractional
+occupations (~stanza.fon~: partial set, electrons, spin channel, electronic
+temperature).
+
+Subsequent batches follow NWChem parsers directly.
+Nudged elastic band (~stanza.neb~) maps its keys 1:1 onto ~neb:*~ RTDB entries
+in ~neb_input.F~: ~nbeads~, ~kbeads~ spring constant, ~maxiter~, ~stepsize~,
+trust radius, ~nhist~, ~algorithm~, ~reset~, ~loose~/~default~/~tight~ presets,
+and explicit ~gmax~/~grms~/~xmax~/~xrms~ criteria. Constrained DFT (~dft.cdft~)
+adds per-line atom ranges with charge or spin targets plus trailing
+~convergence~ and ~pop~ ~becke~/~mulliken~/~lowdin~ directives from
+~cdft_inp.F~.
+The zero-temperature string method (~stanza.stringMethod~) writes ~string:*~
+RTDB keys from ~string_input.F~: ~nbeads~, ~maxiter~, ~stepsize~, ~tol~,
+~interpol~, ~nhist~, ~algorithm~, ~print_shift~, ~freeze1~/~freezen~,
+~hasmiddle~, ~impose~, ~reset~, ~xyz_path~, and serial/parallel mode.
+~stanza.tddft~ adds the remaining ~tddft_input.F~ spectroscopy switches:
+~cdspectrum~, ~giao~, ~velocity~, ~civecs~, ~transden~, ~ewin~, and
+excited-state gradient roots via ~grad~.
+Molecular GW (~stanza.gw~) writes ~gw:*~ RTDB keys from ~gw_input.F~:
+~evgw~/~evgw0~ iteration counts, ~cdgw~/~analytic~ Gauss-Legendre grids,
+~graph~/~newton~ quasiparticle solvers, eV convergence thresholds, per-spin
+~occ~/~vir~ windows, ~first~, ~ncap~, ~eta~, ~rpa~, ~diag~, and ~core~.
+Electron transfer (~stanza.etrans~) writes ~et:*~ keys from ~et_input.F~
+(reactant/product ~movecs~, ~tol2e~, ~fock~/~nofock~, ~fmo~), and the common
+overlay lowers ~common.vanDerWaalsS6~ onto ~dft:vdw~.
+
+Solvation, nested plane-wave, and optimizer blocks complete the parity set.
+Three-dimensional reference interaction site model solvation (~stanza.rism~)
+writes ~rism:*~ keys from ~rism_input.F~ for permittivity, ~tau~, temperature,
+tolerance, lambda coupling, DIIS subspace, radial grid size, closure kind, and
+~vdw~ rules (solute/solvent subblocks stay literal directives). The discrete
+interaction model (~stanza.dimQm~) maps ~dimqm_input.F~ options onto
+~dimqm:*~ entries covering frequency response, algorithm, induced-dipole
+tolerance, finite ~efield~ vector, ~localfield~, ~noresp~,
+~none~/~exp~/~erf~ screening, ~noseed~, ~debug~, and ~printatomicdipoles~.
+Two blocks render nested inside ~nwpw ... end~: metadynamics
+(~stanza.metadynamics~ from ~metadynamics_input.F~: collective variables for
+bond, angle, dihedral, and ~coord_number~ with ~n~/~m~/~r0~ switching, hill
+height ~w~, width ~sigma~, ~range~/~nrange~ grids, ~tempered~, ~boundary~,
+~potential_filename~, ~print_shift~) and cell optimization
+(~stanza.cellOptimize~ from ~cell_optimize_input.F~: ~cell_name~,
+~all~/~lattice~/~lattice_vectors~ strategies, token subsets,
+~lattice_tolerances~, ~cycles~). Renderer and embed promotion for these stanzas
+track the parity epic.
+Finally, two driver-adjacent optimizers add the Gonzalez-Schlegel
+minimum-energy-path block (~stanza.mepgs~ from ~mepgs_input.F~: ~stride~,
+~maxmep~ Intrinsic Reaction Coordinate (IRC) points, per-point ~maxiter~,
+~inhess~, ~evib~, ~forward~/~backward~/~both~, ~opttol~, ~eprec~, ~xyz~, and
+~mswg~ mass-weighted coordinates mapped to ~mepgs:*~/~gsopt:*~/~ircgs:mswg~)
+and the trust-region optimizer (~stanza.tropt~ from ~tropt_input.F~: ~opttol~,
+~eprec~, trust radius, ~maxiter~, ~inhess~, ~lbfgs~ with ~mh~, ~linopt~,
+~qstep~/~noqstep~, ~moddir~/~modsad~, ~redoautoz~, convergence presets,
+~gmax~/~grms~/~xmax~/~xrms~, ~xyz~ mapped to ~tropt:*~).
 The raw block is kept for exact upstream syntax, generated inputs, and NWChem
 keywords whose grammar is better preserved as literal input.
 The intern inventory guarantees every schema enum/field/stanza/ABI symbol has a
 documented intern row with stub vs embed applicability.
 
-* Point Charges and Constraints
+* Point charges and constraints
 Point charges (~bq~) and constraints (~constraints~) of the input act in every
 call: energies, gradients, Hessians, frequencies, properties, and optimizations.
 A fixed atom keeps its coordinates in an optimization, and a spring adds its
@@ -891,15 +906,15 @@ differences of energies.
 ~set task:numerical logical .false.~ keeps the analytic Hessian, without those
 terms.
 
-* Upstream / Reference Coverage Boundary
+* Upstream and reference coverage boundary
 The curated ~NWChemModuleName~ enum tracks NWChem input-handler names (see
-~tests/test_schema_module_coverage.py~). Method-specific option dictionaries
-(every DFT grid keyword, every TCE flag, every NWPW PSPW/BAND/PAW knob) are
-*not* fully typed field-by-field; callers express them with:
+~tests/test_schema_module_coverage.py~). Rather than typing every keyword of
+every DFT grid, TCE flag, or NWPW/PSPW/~band~/Projector Augmented-Wave (PAW)
+option field by field, callers express the long option tail with:
 
 - ~NWChemDirective~ lists inside DFT/SCF/module/generic stanzas,
 - ~NWChemSetDirective~ for RTDB-style ~set~ lines,
 - ~raw~ / ~inputBlocks~ for verbatim NWChem input.
 
-This is intentional: the Cap'n Proto contract stays logical and maintainable
-while remaining complete for NWChem configuration via escape hatches.
+This design keeps the Cap'n Proto contract compact and maintainable while
+retaining complete NWChem configuration coverage via escape hatches.
