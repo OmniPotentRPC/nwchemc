@@ -1,7 +1,7 @@
 #+TITLE: Quickstart
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:t
 
-* Stub and Parser Build
+* Stub and parser build
 The default build exercises the stable C ABI and the Cap'n Proto parser without
 linking a local NWChem tree.
 
@@ -19,7 +19,7 @@ fixture encoded by the ~capnp~ CLI.
 cmocka is resolved through pkg-config. The pixi environment installs cmocka
 alongside Meson, CMake, Cap'n Proto, and the compilers.
 
-* NWChem Embed Build
+* Real NWChem embed build
 The real embed build needs a source/build tree with the NWChem archives, Global
 Arrays tools, source headers, ~src/stubs.o~, and target-specific configuration
 files.
@@ -32,8 +32,8 @@ export NWCHEM_TARGET=LINUX64
 make -C "$NWCHEM_TOP/src" stubs.o
 #+end_src
 
-Use a static ~nwchemc~ build for NWChem trees that ship non-PIC static
-archives:
+Use a static ~nwchemc~ build for NWChem trees whose static archives lack
+position-independent code (PIC):
 
 #+begin_src bash
 meson setup build-nwchem \
@@ -48,25 +48,27 @@ meson test -C build-nwchem --print-errorlogs
 
 The embed test suite exercises the primary calculation surface: energy,
 gradient, forces, Hessian, dipole, polarizability, quadrupole, optimize,
-frequencies, plus serialized session results, RTDB geometry/basis state, and
-pseudopotential state against the same ~NWChemParams~ and ~ForceInput~ Cap'n
-Proto carriers. Dedicated probes include ~test_nwchem_energy_forces~,
-~test_nwchem_postscf_energy~, ~test_nwchem_optimize_freq~, and
-~test_nwchem_primary_props~ (each can write ~NWCHEMC_COMPARE_JSON~ for the CLI
-compare driver). Stress tests require an NWChem tree linked with NWPW/PSPW.
+frequencies, plus serialized session results, run-time database (RTDB)
+geometry/basis state, and pseudopotential state against the same ~NWChemParams~
+and ~ForceInput~ Cap'n Proto carriers. Dedicated probes include
+~test_nwchem_energy_forces~, ~test_nwchem_postscf_energy~,
+~test_nwchem_optimize_freq~, and ~test_nwchem_primary_props~ (each can write
+~NWCHEMC_COMPARE_JSON~ for the CLI compare driver). Stress tests require an
+NWChem tree linked with NWChem Plane-Wave (NWPW) and
+Pseudopotential Plane-Wave (PSPW) modules.
 
 Shared ~libnwchemc.so~ builds are available when the selected NWChem archives
-are PIC-compatible. If the shared link probe reports an ELF relocation error,
-use the static build above or rebuild the selected NWChem target with PIC flags.
+are PIC-compatible. If the shared link probe reports an Executable and Linkable
+Format (ELF) relocation error, use the static build above or rebuild the
+selected NWChem target with PIC flags.
 
-The conda-forge ~nwchem~ package provides an executable/runtime prefix. That is
-not the same shape as the embed build tree: the in-process ABI needs NWChem
-build metadata such as ~src/config/nwchem_config.h~ and
-~src/tools/install/bin/ga-config~. Conda-forge compiler packages may also pull a
-Linux sysroot into a development environment; that sysroot is compiler ABI
-plumbing and is not an NWChem root.
+The conda-forge ~nwchem~ package installs a standalone runtime prefix, whereas
+the in-process ABI requires an embed build tree containing
+~src/config/nwchem_config.h~ and ~src/tools/install/bin/ga-config~.
+Similarly, a Linux sysroot installed by conda-forge compiler packages supplies
+compiler ABI plumbing rather than an NWChem build root.
 
-* CLI and Embed Comparison
+* CLI and embed comparison
 The integration matrix compares selected ~tests/integration/nw/*.nw~ inputs
 against the embedded C ABI output.
 
@@ -78,8 +80,8 @@ python3 tools/compare_nwchem_cli.py \
   --require-embed
 #+end_src
 
-When both the NWChem executable and the embed test binary need an MPI launcher,
-pass both launch commands:
+When both the NWChem executable and the embed test binary need a Message
+Passing Interface (MPI) launcher, pass both launch commands:
 
 #+begin_src bash
 python3 tools/compare_nwchem_cli.py \
@@ -96,15 +98,15 @@ The report files are written to the selected output directory as
 
 The contract for which quantities are compared is
 ~tests/integration/task_matrix.json~ (~embed_compare~, ~embed_meson_test~,
-tolerances). Rows cover energy/forces across SCF and post-SCF theories,
-optimize (energy + optimized positions), frequencies (energy + magnitudes),
-dipole, quadrupole, and Hessian (via the CLI ~.hess~ file). Polarizability is
-proven on the embed ABI with a non-trivial magnitude gate but is not inventively
-parsed from energy-only CLI logs. Authoritative embed-vs-CLI runs use a real
-NWChem embed build and CLI on the same host; a run of the CLI alone does not
-show embed parity.
+tolerances). Rows cover energy/forces across self-consistent field (SCF) and
+post-SCF theories, optimize (energy + optimized positions), frequencies (energy
++ magnitudes), dipole, quadrupole, and Hessian (via the CLI ~.hess~ file).
+Polarizability is proven on the embed ABI with a non-trivial magnitude check
+and stays separate from energy-only CLI logs. Authoritative embed-vs-CLI runs
+use a real NWChem embed build and CLI on the same host; running the CLI alone
+validates only the standalone executable.
 
-* CMake Build
+* CMake build
 The CMake build exposes the same stub/parser path and the real NWChem embed
 path.
 
@@ -127,7 +129,7 @@ cmake --build .build-tmp/cmake-nwchem --parallel 4
 ctest --test-dir .build-tmp/cmake-nwchem --output-on-failure
 #+end_src
 
-* MPI Test
+* MPI test
 Configure the real-test rank count when the selected NWChem target requires an
 MPI launcher for all in-process tests. The ~OMPI_MCA_*~ variables are Open MPI
 transport controls and are only needed on hosts that require them:

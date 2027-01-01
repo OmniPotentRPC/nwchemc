@@ -1,7 +1,7 @@
-#+TITLE: Release Process
+#+TITLE: Release process
 #+OPTIONS: toc:nil todo:nil num:nil author:nil title:t
 
-* Version Checks
+* Version checks
 Release metadata is checked with:
 
 #+begin_src bash

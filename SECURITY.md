@@ -1,6 +1,6 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
 Security fixes are released through normal semantic-version tags.
 
@@ -9,19 +9,19 @@ Security fixes are released through normal semantic-version tags.
 | Newest `vX.Y.Z` tag on `main` | Yes |
 | Older versions | No; please upgrade to the newest tag |
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
 Email security-sensitive reports to the maintainer address in the repository
 metadata. Include the affected commit or tag, platform, compiler, NWChem build
 details, and a minimal reproducer when one is available.
 
-Do not include credentials, proprietary molecular data, or machine-local paths
-that are not needed to reproduce the issue.
+Omit credentials, proprietary molecular data, and machine-local paths
+unrelated to the reproducer.
 
-## Security Boundary
+## Security boundary
 
 `nwchemc` accepts Cap'n Proto messages from callers and converts them to an
 NWChem input/configuration for an in-process NWChem run. Treat untrusted input
-as untrusted code for the NWChem engine: a caller that can set arbitrary NWChem
-input stanzas can request file paths, scratch locations, memory settings, and
-module-specific operations supported by the linked NWChem build.
+as untrusted code for the NWChem engine: any caller supplying arbitrary NWChem
+input stanzas controls file paths, scratch locations, memory settings, and
+module operations exposed by the linked NWChem build.
