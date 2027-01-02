@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import sys
 
 
@@ -59,6 +60,7 @@ html_extra_path = ["robots.txt", "llms.txt"]
 html_theme_options = {
     "github_url": "https://github.com/OmniPotentRPC/nwchemc",
     "accent_color": "teal",
+    "show_ai_links": False,
     "dark_code": True,
     "globaltoc_expand_depth": 1,
 }
@@ -239,7 +241,24 @@ def _manual_preview(app, pagename, templatename, context, doctree):
     context["meta"] = meta
 
 
+def _drop_foreign_fonts(app, exception):
+    """Take the font rules that name another host out of the style sheets.
+
+    The policy of this site allows its own fonts alone. A browser reports a
+    refused font rule on every page, also for a font that no text uses.
+    """
+    if exception is not None or app.builder.format != "html":
+        return
+    foreign = re.compile(r"@font-face\s*\{[^{}]*url\(\s*[\"']?https?://[^{}]*\}")
+    for sheet in (pathlib.Path(app.outdir) / "_static").rglob("*.css"):
+        styles = sheet.read_text(encoding="utf-8")
+        own = foreign.sub("", styles)
+        if own != styles:
+            sheet.write_text(own, encoding="utf-8")
+
+
 def setup(app):
     app.connect("html-page-context", _manual_preview, priority=620)
     app.connect("html-page-context", _edit_org_source)
     app.connect("build-finished", _write_full_manual)
+    app.connect("build-finished", _drop_foreign_fonts)
