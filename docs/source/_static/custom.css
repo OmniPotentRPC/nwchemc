@@ -5,3 +5,21 @@
 .highlight {
   border-radius: 6px;
 }
+
+/* Marks the entry that an address points to. */
+.doxyrest-code-target:target,
+.doxyrest-title-code-block:target {
+  outline: 2px solid currentcolor;
+  outline-offset: 4px;
+}
+
+/* A linked name in code keeps the colour of the code and has a line below it. */
+.yue .highlight a,
+.yue .highlight a:hover {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.25em;
+}
+.yue .highlight a:hover {
+  text-decoration-style: solid;
+}

@@ -241,6 +241,25 @@ def _manual_preview(app, pagename, templatename, context, doctree):
     context["meta"] = meta
 
 
+def _drop_api_index_files(app, pagename, templatename, context, doctree):
+    """Leave out the script and the colours that the API index brings along.
+
+    The script needs jQuery, which no page loads, and stops with an error. The
+    colours are made for a light page: on the dark code blocks of this theme
+    names are black. ``custom.css`` marks the entry of an address, and the
+    theme colours the code.
+    """
+    for kind, name in (
+        ("script_files", "target-highlight.js"),
+        ("css_files", "doxyrest-pygments.css"),
+    ):
+        context[kind] = [
+            entry
+            for entry in context.get(kind, [])
+            if name not in str(getattr(entry, "filename", entry))
+        ]
+
+
 def _drop_foreign_fonts(app, exception):
     """Take the font rules that name another host out of the style sheets.
 
@@ -260,5 +279,6 @@ def _drop_foreign_fonts(app, exception):
 def setup(app):
     app.connect("html-page-context", _manual_preview, priority=620)
     app.connect("html-page-context", _edit_org_source)
+    app.connect("html-page-context", _drop_api_index_files)
     app.connect("build-finished", _write_full_manual)
     app.connect("build-finished", _drop_foreign_fonts)
